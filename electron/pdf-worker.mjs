@@ -2,7 +2,7 @@ import { parentPort } from 'node:worker_threads'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import { getDocument, VerbosityLevel } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { createCanvas } from '@napi-rs/canvas'
 import { enrichIndex, CITATION_INDEX_VERSION } from './citations.mjs'
 
@@ -11,6 +11,9 @@ const pdfRoot = dirname(require.resolve('pdfjs-dist/package.json'))
 
 export async function loadPdf(path) {
   const task = getDocument({
+    // PDF.js recovers malformed TrueType hinting. Keep errors, and opt in to
+    // its low-level repair diagnostics only when investigating a document.
+    verbosity: process.env.PEPE_PDF_DEBUG === '1' ? VerbosityLevel.WARNINGS : VerbosityLevel.ERRORS,
     data: new Uint8Array(await readFile(path)),
     useSystemFonts: false,
     standardFontDataUrl: join(pdfRoot, 'standard_fonts/'),

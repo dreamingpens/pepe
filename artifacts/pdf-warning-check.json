@@ -1,0 +1,44 @@
+{
+  "paper": "LeJEPA: Provable and Scalable Self-Supervised Learning Without the Heuristics",
+  "checks": [
+    {
+      "debug": true,
+      "pageCount": 50,
+      "lineCount": 5428,
+      "ttWarnings": 0,
+      "warningCount": 0,
+      "imageHash": "d374d519979715f675741c63e417adf80bc68f940737d07bd86c06db1b25965a"
+    },
+    {
+      "debug": false,
+      "pageCount": 50,
+      "lineCount": 5428,
+      "ttWarnings": 0,
+      "warningCount": 0,
+      "imageHash": "d374d519979715f675741c63e417adf80bc68f940737d07bd86c06db1b25965a"
+    }
+  ],
+  "fontDiagnosticRuns": {
+    "papers": [
+      "Attention Is All You Need",
+      "LeJEPA: Provable and Scalable Self-Supervised Learning Without the Heuristics",
+      "A Simple Framework for Contrastive Learning of Visual Representations",
+      "Emerging Properties in Self-Supervised Vision Transformers",
+      "Scaling Language-Free Visual Representation",
+      "DIET-CP: Lightweight and Data Efficient Self Supervised Continued Pretraining",
+      "DROID: A Large-Scale In-The-Wild Robot Manipulation Dataset"
+    ],
+    "results": [
+      {
+        "debug": true,
+        "completed": true,
+        "ttWarnings": 2
+      },
+      {
+        "debug": false,
+        "completed": true,
+        "ttWarnings": 0
+      }
+    ]
+  }
+}

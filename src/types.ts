@@ -1,4 +1,26 @@
 export type Source = { page: number; line: string; y: number; text: string }
+export type HighlightColor = 'yellow' | 'green' | 'blue' | 'pink'
+export type AIHighlightOptions = {
+  mode: 'important' | 'summary' | 'sections'
+  count: number
+  perSection: number
+  focus: string
+  color: HighlightColor
+}
+export type HighlightRect = { x: number; y: number; width: number; height: number }
+export type HighlightPart = { page: number; line?: string; rects: HighlightRect[] }
+export type Highlight = {
+  id: string
+  origin: 'manual' | 'ai'
+  color: HighlightColor
+  text: string
+  reason?: string
+  basis?: { mode: AIHighlightOptions['mode']; groupId: string; label: string }
+  parts: HighlightPart[]
+  createdAt: number
+  stale?: boolean
+}
+export type HighlightSelection = { text: string; parts: HighlightPart[]; x: number; y: number }
 export type Summary = {
   status: 'working' | 'ready' | 'error'
   text?: string
@@ -32,6 +54,21 @@ export type PaperRecord = {
   referenceCount?: number
   citedBy: string[]
   summary: Record<string, Summary>
+  documentVersion?: string
+  highlights?: Highlight[]
+  highlightVisibility?: Partial<Record<HighlightColor, boolean>>
+  aiHighlightOptions?: AIHighlightOptions
+  aiHighlights?: {
+    status: 'working' | 'ready' | 'error'
+    error?: string
+    count?: number
+    coverage?: string
+    mode?: AIHighlightOptions['mode']
+    requested?: number
+    groups?: { id: string; label: string; count: number; requested: number }[]
+  }
+  rating?: number
+  review?: string
 }
 export type LibraryState = {
   root: string

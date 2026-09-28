@@ -40,6 +40,118 @@ async function close(app: ElectronApplication, base: string) {
   await rm(base, { recursive: true, force: true })
 }
 
+test('assistant tables render while streaming and retain math, alignment, and clickable sources', async () => {
+  const { app, page, base } = await launch()
+  try {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(720, 760))
+    await sample(page)
+    await page.keyboard.press(`${modifier}+l`)
+    await page.getByRole('textbox', { name: 'Ask about this paper' }).fill('comparison regression')
+    await page.getByRole('button', { name: 'Send message' }).click()
+    const table = page.getByRole('table')
+    await expect(table.getByRole('columnheader')).toHaveCount(4)
+    await expect(table.locator('tbody tr')).toHaveCount(2)
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
+    await expect(table.locator('.katex')).toHaveCount(2)
+    await expect(table.getByRole('columnheader', { name: 'Cost' })).toHaveCSS('text-align', 'right')
+    const scroll = page.getByRole('region', { name: 'Answer table' })
+    expect(await scroll.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true)
+    await table.getByRole('button', { name: 'p. 4' }).click()
+    await expect(page.locator('.source-highlight')).toHaveAttribute('data-source-line', 'p4-l15')
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0)
+    await expect(table.getByRole('columnheader')).toHaveCount(4)
+    await table.getByRole('button', { name: 'p. 4' }).click()
+    await expect(page.locator('.source-highlight')).toHaveAttribute('data-source-line', 'p4-l15')
+    await scroll.evaluate((node) => {
+      node.scrollLeft = 0
+    })
+    expect(
+      await page
+        .locator('.chat-messages')
+        .evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
+    ).toBe(true)
+    await page.screenshot({ path: 'artifacts/chat-table-half-screen.png' })
+  } finally {
+    await close(app, base)
+  }
+})
+
+test('custom AI highlights create summary evidence, enforce section quotas, and remember settings', async () => {
+  const { app, page, base, env } = await launch()
+  let restarted: ElectronApplication | null = null
+  try {
+    await sample(page)
+    await page.keyboard.press(`${modifier}+Shift+l`)
+    await page.locator('.highlights-panel > details > summary').click()
+    await page.getByLabel('AI highlight style').selectOption('summary')
+    await page.getByLabel('AI highlight color').selectOption('pink')
+    await page
+      .getByLabel('AI highlight focus')
+      .fill('Prioritize the training objective and limitations.')
+    await page.getByRole('button', { name: 'Suggest AI highlights' }).click()
+    await expect(page.getByRole('button', { name: 'Refresh AI highlights' })).toBeEnabled()
+    await expect(page.locator('.paper-summary .answer-markdown')).toContainText('Transformer')
+    await expect(page.locator('.highlight-basis').first()).toContainText('Summary')
+    const summaryState = await page.evaluate(() =>
+      window.pepe!.invoke<LibraryState>('library/state'),
+    )
+    expect(
+      summaryState.papers[0].highlights?.every(
+        (h) => h.color === 'pink' && h.basis?.mode === 'summary',
+      ),
+    ).toBe(true)
+    const prompts = (await readFile(join(base, 'rpc.jsonl'), 'utf8'))
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line))
+      .filter((request) => request.method === 'turn/start')
+      .map(
+        (request) =>
+          request.params.input.find((input: { type: string }) => input.type === 'text').text,
+      )
+    expect(prompts).toHaveLength(2)
+    expect(prompts[1]).toContain(summaryState.papers[0].summary.bullets.text)
+    expect(prompts[1]).toContain('Prioritize the training objective and limitations.')
+    await page.getByLabel('AI highlight style').selectOption('sections')
+    await page.getByLabel('Sentences per section').selectOption('3')
+    await page.getByLabel('AI highlight color').selectOption('green')
+    await page.getByRole('button', { name: 'Refresh AI highlights' }).click()
+    await expect(page.getByRole('button', { name: 'Refresh AI highlights' })).toBeEnabled()
+    const sectionState = await page.evaluate(() =>
+      window.pepe!.invoke<LibraryState>('library/state'),
+    )
+    const record = sectionState.papers[0]
+    expect(record.aiHighlights?.groups).toHaveLength(8)
+    expect(
+      record.aiHighlights?.groups?.every((group) => group.count === 3 && group.requested === 3),
+    ).toBe(true)
+    expect(record.highlights).toHaveLength(24)
+    expect(
+      record.highlights?.every((h) => h.color === 'green' && h.basis?.mode === 'sections'),
+    ).toBe(true)
+    await page.getByText('Coverage by section', { exact: true }).click()
+    await page.getByLabel('AI highlight style').scrollIntoViewIfNeeded()
+    await page.screenshot({ path: 'artifacts/custom-ai-highlights.png' })
+    await app.close()
+    restarted = await electron.launch({ args: [resolve('.')], env })
+    const next = await restarted.firstWindow()
+    await sample(next)
+    await next.keyboard.press(`${modifier}+Shift+l`)
+    await next.locator('.highlights-panel > details > summary').click()
+    await expect(next.getByLabel('AI highlight style')).toHaveValue('sections')
+    await expect(next.getByLabel('Sentences per section')).toHaveValue('3')
+    await expect(next.getByLabel('AI highlight color')).toHaveValue('green')
+    await expect(next.getByLabel('AI highlight focus')).toHaveValue(
+      'Prioritize the training objective and limitations.',
+    )
+    await expect(next.locator('.highlight-list > li')).toHaveCount(24)
+  } finally {
+    if (restarted) await restarted.close()
+    else if (app.process().exitCode === null) await app.close()
+    await rm(base, { recursive: true, force: true })
+  }
+})
+
 test('dashboard folders, saved papers, keyword search, and cached summaries survive restart', async () => {
   const { app, page, base, env } = await launch()
   let restarted: ElectronApplication | null = null
@@ -149,6 +261,169 @@ test('Paper tab generates and reuses bullet summaries with working source links'
   }
 })
 
+test('manual and AI highlights, color visibility, ratings and reviews persist across restart', async () => {
+  const { app, page, base, env } = await launch()
+  let restarted: ElectronApplication | null = null
+  try {
+    const warnings: string[] = []
+    page.on('console', (message) => {
+      if (message.text().includes('TT: undefined function')) warnings.push(message.text())
+    })
+    await sample(page)
+    const selectTitle = () =>
+      page
+        .locator('.textLayer')
+        .first()
+        .evaluate((layer) => {
+          const title = [...layer.querySelectorAll('span')].find((span) =>
+            span.textContent?.includes('Attention Is All You Need'),
+          )!
+          const range = document.createRange()
+          range.selectNodeContents(title)
+          const selection = window.getSelection()!
+          selection.removeAllRanges()
+          selection.addRange(range)
+          document.dispatchEvent(new Event('selectionchange'))
+        })
+    await selectTitle()
+    const toolbar = page.getByRole('toolbar', { name: 'Highlight selected text' })
+    await expect(toolbar).toBeVisible()
+    await toolbar.getByRole('button', { name: 'Highlight in Yellow' }).click()
+    await expect(page.locator('.persistent-highlight[data-origin="manual"]')).toHaveCount(1)
+    await expect(toolbar).toHaveCount(0)
+    await page.getByRole('button', { name: 'Open reading controls' }).click()
+    await page.getByRole('button', { name: 'Save paper', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Save paper', exact: true })).toHaveCount(0)
+    await page.getByRole('button', { name: '4 stars', exact: true }).click()
+    await expect(page.getByRole('button', { name: '4 stars', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await page
+      .getByRole('textbox', { name: 'Short review' })
+      .fill('A foundational method worth rereading.')
+    await page.getByRole('button', { name: 'Save review', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Save review', exact: true })).toHaveCount(0)
+    const highlights = page.getByRole('region', { name: 'Highlights', exact: true })
+    await highlights.locator('summary').click()
+    await highlights.getByRole('checkbox', { name: 'Show Yellow highlights' }).uncheck()
+    await expect(page.locator('.persistent-highlight')).toHaveCount(0)
+    await highlights.getByRole('checkbox', { name: 'Show Yellow highlights' }).check()
+    await expect(page.locator('.persistent-highlight')).toHaveCount(1)
+    await highlights.getByRole('combobox', { name: /Color for Attention/ }).selectOption('pink')
+    await expect(page.locator('.persistent-highlight')).toHaveAttribute('data-color', 'pink')
+    await page.getByRole('button', { name: 'Compact', exact: true }).click()
+    await expect(page.locator('.pdf-page').first()).toHaveCSS('width', '720px')
+    const state = await page.evaluate(() => window.pepe!.invoke<LibraryState>('library/state'))
+    const rect = state.papers[0].highlights![0].parts[0].rects[0]
+    const pdfBox = (await page.locator('.pdf-page').first().boundingBox())!
+    const markBox = (await page.locator('.persistent-highlight').boundingBox())!
+    expect(Math.abs((markBox.x - pdfBox.x) / pdfBox.width - rect.x)).toBeLessThan(0.002)
+    expect(Math.abs(markBox.width / pdfBox.width - rect.width)).toBeLessThan(0.002)
+    await highlights.getByRole('button', { name: 'Suggest AI highlights' }).click()
+    await expect(highlights.locator('li[data-origin="ai"]')).toHaveCount(6)
+    await expect(highlights.locator('li[data-origin="manual"]')).toHaveCount(1)
+    await highlights.getByRole('checkbox', { name: 'Show Blue highlights' }).uncheck()
+    await expect(page.locator('.persistent-highlight[data-origin="ai"]')).toHaveCount(0)
+    await highlights.getByRole('checkbox', { name: 'Show Blue highlights' }).check()
+    await expect(page.locator('.persistent-highlight[data-origin="ai"]').first()).toBeVisible()
+    await page.keyboard.press('Escape')
+    const clickMark = async (reader: Page, selector: string) => {
+      const box = (await reader.locator(selector).first().boundingBox())!
+      await reader.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    }
+    const aiSelector = '.persistent-highlight[data-origin="ai"]'
+    const deletedAiId = await page.locator(aiSelector).first().getAttribute('data-highlight-id')
+    await clickMark(page, aiSelector)
+    const actions = page.getByRole('dialog', { name: 'Highlight actions' })
+    await expect(actions).toBeVisible()
+    await expect(actions).toContainText('AI highlight')
+    await page.screenshot({ path: 'artifacts/delete-highlight.png' })
+    await page.keyboard.press('Escape')
+    await expect(actions).toHaveCount(0)
+    await expect(page.locator(aiSelector)).toHaveCount(6)
+    await clickMark(page, aiSelector)
+    await actions.getByRole('button', { name: /Delete highlight:/ }).click()
+    await expect(actions).toHaveCount(0)
+    await expect(page.locator(aiSelector)).toHaveCount(5)
+    await page.getByRole('button', { name: 'Open reading controls' }).click()
+    await highlights.locator('summary').click()
+    await page.locator('.panel-scroll').evaluate((element) => {
+      element.scrollTop = 0
+    })
+    await page.screenshot({ path: 'artifacts/highlights-and-review.png' })
+    await highlights.getByRole('checkbox', { name: 'Show Pink highlights' }).uncheck()
+    await page.getByRole('button', { name: '← Your library', exact: true }).click()
+    await page.locator('.library-paper').click()
+    await expect(page.getByRole('button', { name: '4 stars', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await expect(page.getByRole('textbox', { name: 'Short review' })).toHaveValue(
+      'A foundational method worth rereading.',
+    )
+    await page.screenshot({ path: 'artifacts/library-review.png' })
+    expect(warnings).toEqual([])
+    await app.close()
+    restarted = await electron.launch({ args: [resolve('.')], env })
+    const next = await restarted.firstWindow()
+    await next.locator('.library-paper').click()
+    await expect(next.getByRole('textbox', { name: 'Short review' })).toHaveValue(
+      'A foundational method worth rereading.',
+    )
+    await next.getByRole('button', { name: 'Read paper', exact: true }).click()
+    await expect(next.locator('.persistent-highlight[data-origin="ai"]').first()).toBeVisible()
+    await expect(next.locator(`[data-highlight-id="${deletedAiId}"]`)).toHaveCount(0)
+    await expect(next.locator('.persistent-highlight[data-origin="manual"]')).toHaveCount(0)
+    await next.getByRole('button', { name: 'Open reading controls' }).click()
+    const restored = next.getByRole('region', { name: 'Highlights', exact: true })
+    await restored.locator('summary').click()
+    await expect(restored.getByRole('checkbox', { name: 'Show Pink highlights' })).not.toBeChecked()
+    await restored.getByRole('checkbox', { name: 'Show Pink highlights' }).check()
+    await expect(next.locator('.persistent-highlight[data-origin="manual"]')).toHaveCount(1)
+    await restored.getByRole('button', { name: /Delete highlight: Attention/ }).click()
+    await expect(restored.locator('li[data-origin="manual"]')).toHaveCount(0)
+    await next.keyboard.press('Escape')
+    await next
+      .locator('.textLayer')
+      .first()
+      .evaluate((layer) => {
+        const spans = [...layer.querySelectorAll('span')].filter(
+          (span) => span.firstChild?.nodeType === Node.TEXT_NODE,
+        )
+        const start = spans.findIndex((span) => span.textContent?.includes('dominant sequence'))
+        const range = document.createRange()
+        range.setStart(spans[start].firstChild!, 4)
+        range.setEnd(spans[start + 1].firstChild!, 35)
+        const selection = window.getSelection()!
+        selection.removeAllRanges()
+        selection.addRange(range)
+        document.dispatchEvent(new Event('selectionchange'))
+      })
+    await next.getByRole('button', { name: 'Highlight in Green' }).click()
+    await expect(next.locator('.persistent-highlight[data-color="green"]')).toHaveCount(2)
+    const multiline = await next.evaluate(() => window.pepe!.invoke<LibraryState>('library/state'))
+    expect(
+      multiline.papers[0].highlights!.find((h) => h.origin === 'manual')?.parts[0].rects,
+    ).toHaveLength(2)
+    await clickMark(next, '.persistent-highlight[data-color="green"]')
+    const selectedActions = next.getByRole('dialog', { name: 'Highlight actions' })
+    await expect(selectedActions.locator('li[data-origin="manual"]')).toHaveCount(1)
+    await selectedActions
+      .locator('li[data-origin="manual"]')
+      .getByRole('button', { name: /Delete highlight:/ })
+      .click()
+    await expect(next.locator('.persistent-highlight[data-origin="manual"]')).toHaveCount(0)
+    const remaining = await next.evaluate(() => window.pepe!.invoke<LibraryState>('library/state'))
+    expect(remaining.papers[0].highlights).toHaveLength(5)
+    expect(remaining.papers[0].highlights!.every((h) => h.origin === 'ai')).toBe(true)
+  } finally {
+    if (restarted) await restarted.close()
+    else if (app.process().exitCode === null) await app.close()
+    await rm(base, { recursive: true, force: true })
+  }
+})
+
 test('nested folders support parent selection, path creation, renaming, moves, and restart', async () => {
   const { app, page, base, env } = await launch()
   let restarted: ElectronApplication | null = null
@@ -172,9 +447,9 @@ test('nested folders support parent selection, path creation, renaming, moves, a
       'aria-current',
       'page',
     )
-    await expect(page.getByRole('button', { name: original, exact: true })).toHaveText(
-      'Self-attention',
-    )
+    await expect(
+      page.getByRole('button', { name: original, exact: true }).locator('span').first(),
+    ).toHaveText('Self-attention')
     await page.getByRole('button', { name: 'Collapse Research', exact: true }).click()
     await expect(page.getByRole('button', { name: original, exact: true })).toHaveCount(0)
     await page.getByRole('button', { name: 'Expand Research', exact: true }).click()

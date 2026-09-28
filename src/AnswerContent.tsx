@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkMath from 'remark-math'
+import remarkGfm from 'remark-gfm'
 import rehypeKatex from 'rehype-katex'
 import type { Source } from './types'
 import 'katex/dist/katex.min.css'
@@ -30,7 +31,14 @@ function PaperLink({ href, children }: { href?: string; children?: ReactNode }) 
 
 // Keep component identity stable across tokens: replacing the button between
 // pointer-down and pointer-up causes the browser to discard its click.
-const components: Components = { a: PaperLink }
+const components: Components = {
+  a: PaperLink,
+  table: ({ children }) => (
+    <div className="answer-table-scroll" role="region" aria-label="Answer table" tabIndex={0}>
+      <table>{children}</table>
+    </div>
+  ),
+}
 
 export default function AnswerContent({
   text,
@@ -54,7 +62,7 @@ export default function AnswerContent({
     <SourceContext.Provider value={context}>
       <div className="answer-markdown">
         <ReactMarkdown
-          remarkPlugins={[remarkMath]}
+          remarkPlugins={[remarkGfm, remarkMath]}
           rehypePlugins={[rehypeKatex]}
           urlTransform={(url) =>
             url.startsWith('paper://') ? url : /^https?:/.test(url) ? url : ''

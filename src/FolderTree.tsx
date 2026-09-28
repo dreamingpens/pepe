@@ -7,10 +7,12 @@ export const managedFolder = (path: string) => path === 'citations' || path.star
 
 export function FolderTree({
   folders,
+  counts,
   selected,
   onSelect,
 }: {
   folders: string[]
+  counts: ReadonlyMap<string, number>
   selected: string | null
   onSelect: (path: string) => void
 }) {
@@ -29,7 +31,9 @@ export function FolderTree({
   const renderFolders = (parent: string): ReactNode => (
     <ul className="folder-tree" aria-label={parent ? `Subfolders of ${parent}` : 'Library folders'}>
       {(children.get(parent) || []).map((path) => {
+        const count = counts.get(path) || 0
         const hasChildren = children.has(path)
+        const countDescription = `${count} ${count === 1 ? 'paper' : 'papers'}${hasChildren ? ', including subfolders' : ''}`
         const containsSelection = selected?.startsWith(`${path}/`)
         const closed = collapsed.includes(path) && !containsSelection
         return (
@@ -55,12 +59,18 @@ export function FolderTree({
               <button
                 className="folder-select"
                 aria-label={path}
+                aria-description={countDescription}
                 aria-current={selected === path ? 'page' : undefined}
-                title={path}
+                title={`${path} · ${countDescription}`}
                 onClick={() => onSelect(path)}
               >
-                <span>{folderName(path)}</span>
-                {path === 'citations' && <span aria-hidden="true">↗</span>}
+                <span>
+                  {folderName(path)}
+                  {path === 'citations' && <span aria-hidden="true"> ↗</span>}
+                </span>
+                <span className="folder-count" aria-hidden="true">
+                  {count}
+                </span>
               </button>
             </div>
             {hasChildren && !closed && renderFolders(path)}

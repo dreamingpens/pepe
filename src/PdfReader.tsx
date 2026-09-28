@@ -9,17 +9,31 @@ import {
 } from 'react'
 import { TextLayer, type PDFDocumentProxy, type RenderTask } from 'pdfjs-dist'
 import type { Paper } from './usePaper'
-import type { PaperIndex, PageIndex, Source, Visual } from './types'
+import type {
+  Highlight,
+  HighlightColor,
+  HighlightSelection,
+  PaperIndex,
+  PageIndex,
+  Source,
+  Visual,
+} from './types'
+import { readHighlightSelection } from './highlightSelection'
+import { useReadingFocus } from './useReadingFocus'
+import type { FocusLine } from './readingFocus'
 
 export type ReaderHandle = {
+  documentId: string
   goToPage: (page: number) => void
   goToSource: (source: Source) => void
   focus: () => void
+  focusedPassage: () => Promise<{ text: string; page: number } | null>
 }
 type Position = { page: number; fraction: number }
 export type PaperInteraction =
   | { kind: 'citation'; referenceIds: string[]; x: number; y: number }
   | { kind: 'visual'; visual: Visual; x: number; y: number }
+  | { kind: 'highlight'; highlightIds: string[]; x: number; y: number }
 
 function pageAt(offsets: number[], top: number) {
   let low = 0,
@@ -36,19 +50,59 @@ export const PdfReader = forwardRef<
   {
     paper: Paper
     preferredWidth: number
+    zoom: number
+    focusMode: boolean
     onPageChange: (page: number) => void
     index?: PaperIndex | null
     onInteraction?: (interaction: PaperInteraction) => void
+    highlights?: Highlight[]
+    highlightVisibility?: Partial<Record<HighlightColor, boolean>>
+    onSelection?: (selection: HighlightSelection | null) => void
   }
->(function PdfReader({ paper, preferredWidth, onPageChange, index, onInteraction }, ref) {
+>(function PdfReader(
+  {
+    paper,
+    preferredWidth,
+    zoom,
+    focusMode,
+    onPageChange,
+    index,
+    onInteraction,
+    highlights = [],
+    highlightVisibility,
+    onSelection,
+  },
+  ref,
+) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const position = useRef<Position>({ page: 1, fraction: 0 })
+  const horizontalCenter = useRef(0.5)
   const [viewport, setViewport] = useState({ width: 960, height: 960, top: 0 })
   const [highlight, setHighlight] = useState<Source | null>(null)
-  const width = Math.max(
-    260,
-    Math.min(preferredWidth, viewport.width - (viewport.width < 620 ? 28 : 88)),
+  useEffect(() => {
+    if (!onSelection) return
+    let frame = 0
+    const changed = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => onSelection(readHighlightSelection(scrollRef.current!)))
+    }
+    const scrolled = () => onSelection(null)
+    document.addEventListener('selectionchange', changed)
+    const root = scrollRef.current!
+    root.addEventListener('scroll', scrolled, { passive: true })
+    return () => {
+      cancelAnimationFrame(frame)
+      document.removeEventListener('selectionchange', changed)
+      root.removeEventListener('scroll', scrolled)
+    }
+  }, [onSelection])
+  const visibleHighlights = useMemo(
+    () => highlights.filter((item) => !item.stale && highlightVisibility?.[item.color] !== false),
+    [highlights, highlightVisibility],
   )
+  const gutter = viewport.width < 620 ? 28 : 88
+  const width = Math.max(260, Math.min(preferredWidth, viewport.width - gutter)) * zoom
+  const stackWidth = Math.max(viewport.width, width + gutter)
   const sizes = useMemo(
     () =>
       Array.from({ length: paper.pdf.numPages }, (_, i) => index?.pages[i] || paper.firstPageSize),
@@ -67,6 +121,32 @@ export const PdfReader = forwardRef<
   const first = Math.max(0, pageAt(offsets, viewport.top - viewport.height))
   const last = Math.min(paper.pdf.numPages - 1, pageAt(offsets, viewport.top + viewport.height * 2))
 
+  const revealFocus = (line: FocusLine) => {
+    const root = scrollRef.current
+    if (!root) return
+    const top = offsets[line.page - 1] + heights[line.page - 1] * line.y
+    const bottom = top + heights[line.page - 1] * line.height
+    if (top < root.scrollTop + 30 || bottom > root.scrollTop + root.clientHeight - 35)
+      root.scrollTop = Math.max(0, top - root.clientHeight * 0.35)
+    const left = (stackWidth - width) / 2 + line.x * width
+    const right = left + line.width * width
+    if (left < root.scrollLeft + 15 || right > root.scrollLeft + root.clientWidth - 15)
+      root.scrollLeft = Math.max(
+        0,
+        line.width * width > root.clientWidth - 30
+          ? left - 15
+          : (left + right - root.clientWidth) / 2,
+      )
+    setViewport((v) => ({ ...v, top: root.scrollTop }))
+  }
+  const readingFocus = useReadingFocus(
+    paper.pdf,
+    index,
+    focusMode,
+    () => ({ page: position.current.page, y: position.current.fraction }),
+    revealFocus,
+  )
+
   const go = (number: number, fraction = 0) => {
     const root = scrollRef.current
     if (!root || number < 1 || number > offsets.length) return
@@ -77,12 +157,18 @@ export const PdfReader = forwardRef<
     root.focus({ preventScroll: true })
   }
   useImperativeHandle(ref, () => ({
-    goToPage: (number) => go(number),
+    documentId: paper.pdf.loadingTask.docId,
+    goToPage: (number) => {
+      go(number)
+      if (focusMode && number >= 1 && number <= paper.pdf.numPages) readingFocus.jump(number)
+    },
     goToSource: (source) => {
       go(source.page, Math.max(0, source.y - 0.08))
       setHighlight(source)
+      if (focusMode) readingFocus.jump(source.page, source.y)
     },
     focus: () => scrollRef.current?.focus({ preventScroll: true }),
+    focusedPassage: readingFocus.passage,
   }))
   useEffect(() => {
     if (!highlight) return
@@ -107,6 +193,13 @@ export const PdfReader = forwardRef<
     root.scrollTop = Math.max(0, offsets[i] + heights[i] * position.current.fraction - 24)
     setViewport((v) => ({ ...v, top: root.scrollTop }))
   }, [offsets, heights])
+  useLayoutEffect(() => {
+    const root = scrollRef.current!
+    root.scrollLeft = stackWidth * horizontalCenter.current - root.clientWidth / 2
+  }, [stackWidth, viewport.width])
+  useLayoutEffect(() => {
+    if (readingFocus.line) revealFocus(readingFocus.line)
+  }, [readingFocus.line, width, heights])
   useEffect(() => {
     const root = scrollRef.current!
     let frame = 0
@@ -117,6 +210,7 @@ export const PdfReader = forwardRef<
         page: i + 1,
         fraction: Math.max(0, (top + 24 - offsets[i]) / heights[i]),
       }
+      horizontalCenter.current = (root.scrollLeft + root.clientWidth / 2) / root.scrollWidth
       setViewport((v) => ({ ...v, top }))
       onPageChange(i + 1)
     }
@@ -132,8 +226,43 @@ export const PdfReader = forwardRef<
   }, [offsets, heights, onPageChange])
 
   return (
-    <main className="reader" ref={scrollRef} tabIndex={0} aria-label={`${paper.title}, paper`}>
-      <div className="virtual-paper-stack" style={{ height: total }}>
+    <main
+      className="reader"
+      data-focus-mode={focusMode || undefined}
+      ref={scrollRef}
+      tabIndex={0}
+      aria-label={`${paper.title}, paper`}
+      onKeyDown={(event) => {
+        if (
+          !focusMode ||
+          event.altKey ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')
+        )
+          return
+        if (
+          (event.target as HTMLElement).closest(
+            'button, input, textarea, select, [contenteditable="true"]',
+          )
+        )
+          return
+        event.preventDefault()
+        readingFocus.step(event.key === 'ArrowDown' ? 1 : -1)
+      }}
+    >
+      {focusMode && readingFocus.status && (
+        <div className="focus-status" role="status">
+          {readingFocus.status}
+        </div>
+      )}
+      {readingFocus.line && (
+        <span className="visually-hidden" role="status" aria-live="polite">
+          Reading focus · page {readingFocus.line.page}: {readingFocus.line.text}
+        </span>
+      )}
+      <div className="virtual-paper-stack" style={{ height: total, width: stackWidth }}>
         {Array.from({ length: last - first + 1 }, (_, slot) => {
           const i = first + slot
           return (
@@ -151,6 +280,15 @@ export const PdfReader = forwardRef<
                 pageIndex={index?.pages[i]}
                 fullIndex={index}
                 onInteraction={onInteraction}
+                highlights={visibleHighlights}
+                onFocusClick={
+                  focusMode
+                    ? (page, x, y) => {
+                        scrollRef.current?.focus({ preventScroll: true })
+                        readingFocus.click(page, x, y)
+                      }
+                    : undefined
+                }
               />
               {highlight?.page === i + 1 && (
                 <div
@@ -159,6 +297,31 @@ export const PdfReader = forwardRef<
                   style={{ top: `${highlight.y * 100}%` }}
                 />
               )}
+              {focusMode &&
+                (() => {
+                  const line = readingFocus.line?.page === i + 1 ? readingFocus.line : null
+                  const top = line ? Math.max(0, line.y - line.height * 0.05) * 100 : 0
+                  const bottom = line ? Math.min(1, line.y + line.height * 1.25) * 100 : 0
+                  return (
+                    <div className="reading-focus-mask" aria-hidden="true">
+                      {line ? (
+                        <>
+                          <div className="focus-shade" style={{ top: 0, height: `${top}%` }} />
+                          <div
+                            className="focus-band"
+                            data-focus-line={line.id}
+                            data-focus-page={line.page}
+                            data-focus-text={line.text}
+                            style={{ top: `${top}%`, height: `${bottom - top}%` }}
+                          />
+                          <div className="focus-shade" style={{ top: `${bottom}%`, bottom: 0 }} />
+                        </>
+                      ) : (
+                        <div className="focus-shade" style={{ inset: 0 }} />
+                      )}
+                    </div>
+                  )
+                })()}
             </div>
           )
         })}
@@ -176,6 +339,8 @@ function PdfPage({
   pageIndex,
   fullIndex,
   onInteraction,
+  highlights,
+  onFocusClick,
 }: {
   pdf: PDFDocumentProxy
   number: number
@@ -185,6 +350,8 @@ function PdfPage({
   pageIndex?: PageIndex
   fullIndex?: PaperIndex | null
   onInteraction?: (interaction: PaperInteraction) => void
+  highlights: Highlight[]
+  onFocusClick?: (page: number, x: number, y: number) => void
 }) {
   const element = useRef<HTMLDivElement>(null)
   const paintLayer = useRef<HTMLDivElement>(null)
@@ -222,7 +389,11 @@ function PdfPage({
           return
         }
         const viewport = page.getViewport({ scale })
-        const pixelRatio = Math.min(window.devicePixelRatio || 1, 2)
+        const pixelRatio = Math.min(
+          window.devicePixelRatio || 1,
+          2,
+          Math.sqrt(8_000_000 / (viewport.width * viewport.height)),
+        )
         const canvas = document.createElement('canvas')
         canvas.setAttribute('aria-hidden', 'true')
         canvas.width = Math.ceil(viewport.width * pixelRatio)
@@ -272,10 +443,43 @@ function PdfPage({
       aria-label={`Page ${number}`}
       style={{ width, height: size.height * scale }}
       onClick={(event) => {
-        if (window.getSelection()?.toString().trim() || !pageIndex || !onInteraction) return
+        if (onFocusClick) {
+          if (window.getSelection()?.toString().trim()) return
+          const box = event.currentTarget.getBoundingClientRect()
+          onFocusClick(
+            number,
+            (event.clientX - box.left) / box.width,
+            (event.clientY - box.top) / box.height,
+          )
+          return
+        }
+        if (window.getSelection()?.toString().trim() || !onInteraction) return
         const box = event.currentTarget.getBoundingClientRect(),
           x = (event.clientX - box.left) / box.width,
           y = (event.clientY - box.top) / box.height
+        const selected = highlights.filter((highlight) =>
+          highlight.parts.some(
+            (part) =>
+              part.page === number &&
+              part.rects.some(
+                (rect) =>
+                  x >= rect.x &&
+                  x <= rect.x + rect.width &&
+                  y >= rect.y &&
+                  y <= rect.y + rect.height,
+              ),
+          ),
+        )
+        if (selected.length) {
+          onInteraction({
+            kind: 'highlight',
+            highlightIds: selected.map((highlight) => highlight.id),
+            x: event.clientX,
+            y: event.clientY,
+          })
+          return
+        }
+        if (!pageIndex) return
         const link = pageIndex.links.find(
           (link) =>
             x >= link.x - 0.005 &&
@@ -341,6 +545,7 @@ function PdfPage({
           })
       }}
       onContextMenu={(event) => {
+        if (window.getSelection()?.toString().trim()) return
         event.preventDefault()
         const box = event.currentTarget.getBoundingClientRect()
         onInteraction?.({
@@ -367,6 +572,29 @@ function PdfPage({
       }}
     >
       <div className="page-paint" ref={paintLayer} />
+      <div className="persistent-highlights" aria-hidden="true">
+        {highlights.flatMap((highlight) =>
+          highlight.parts
+            .filter((part) => part.page === number)
+            .flatMap((part) =>
+              part.rects.map((rect, i) => (
+                <span
+                  key={`${highlight.id}-${part.page}-${i}`}
+                  className="persistent-highlight"
+                  data-color={highlight.color}
+                  data-origin={highlight.origin}
+                  data-highlight-id={highlight.id}
+                  style={{
+                    left: `${rect.x * 100}%`,
+                    top: `${rect.y * 100}%`,
+                    width: `${rect.width * 100}%`,
+                    height: `${rect.height * 100}%`,
+                  }}
+                />
+              )),
+            ),
+        )}
+      </div>
       {error && (
         <div className="page-error" role="alert">
           <p>This page couldn’t be displayed.</p>

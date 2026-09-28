@@ -44,21 +44,23 @@ function createWindow() {
       return
     const key = input.key.toLowerCase()
     const command =
-      key === 'h' && input.shift
-        ? 'go-home'
-        : key === 'l'
-          ? input.shift
-            ? 'toggle-paper'
-            : 'toggle-chat'
-          : key === 'o'
-            ? 'open-paper'
-            : key === '+' || key === '='
-              ? 'zoom-in'
-              : key === '-'
-                ? 'zoom-out'
-                : key === '0'
-                  ? 'reset-zoom'
-                  : null
+      key === 'f' && input.shift
+        ? 'toggle-focus'
+        : key === 'h' && input.shift
+          ? 'go-home'
+          : key === 'l'
+            ? input.shift
+              ? 'toggle-paper'
+              : 'toggle-chat'
+            : key === 'o'
+              ? 'open-paper'
+              : key === '+' || key === '='
+                ? 'zoom-in'
+                : key === '-'
+                  ? 'zoom-out'
+                  : key === '0'
+                    ? 'reset-zoom'
+                    : null
     if (command) {
       // Consume the event once, before either Chromium or the native menu can handle it.
       event.preventDefault()
@@ -190,6 +192,11 @@ app.whenReady().then(async () => {
             click: () => send('reset-zoom'),
           },
           { type: 'separator' },
+          {
+            label: 'Toggle focus mode',
+            accelerator: 'CmdOrCtrl+Shift+F',
+            click: () => send('toggle-focus'),
+          },
           { role: 'togglefullscreen' },
           ...(process.env.PEPE_DEV_URL ? [{ role: 'toggleDevTools' }] : []),
         ],

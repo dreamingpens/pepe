@@ -1,0 +1,42 @@
+{
+  "generatedAt": "2026-09-28T14:37:06.858Z",
+  "executablePath": "/Users/jang-wonjun/workspace/pepe/release/mac-arm64/Pepe.app/Contents/MacOS/Pepe",
+  "checks": [
+    {
+      "name": "Bundled PDF, text layer and background index",
+      "pages": 15,
+      "references": 40
+    },
+    {
+      "name": "Half-screen paper zoom responds to plus and minus"
+    },
+    {
+      "name": "Packaged focus mode, one-line movement, and focused passage in assistant"
+    },
+    {
+      "name": "Packaged Markdown tables, math and source links",
+      "columns": 4
+    },
+    {
+      "name": "Packaged native PDF image rendering",
+      "imageBytes": 593759
+    },
+    {
+      "name": "Codex protocol fixture, AI highlights and inline deletion",
+      "remaining": 5
+    },
+    {
+      "name": "Custom AI highlights cover eight sections with two verified passages each",
+      "count": 16
+    },
+    {
+      "name": "Saved paper, rating, review, highlights and AI settings survive restart"
+    }
+  ],
+  "runtime": {
+    "packaged": true,
+    "version": "0.2.0",
+    "arch": "arm64"
+  },
+  "passed": true
+}

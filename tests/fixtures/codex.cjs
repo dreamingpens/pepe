@@ -37,28 +37,72 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     const prompt = params.input.find((i) => i.type === 'text')?.text || ''
     const question = prompt.split('Reader question:').at(-1)
     const referenceRegression = /reference regression/i.test(question)
+    const tableRegression = /comparison regression/i.test(question)
+    const groups = JSON.parse(
+      prompt.match(/<highlight-groups>(.*?)<\/highlight-groups>/s)?.[1] || '[]',
+    )
+    const sourceLines = [...prompt.matchAll(/^\[(p(\d+)-l\d+)\] (.+)$/gm)]
+    const used = new Set()
+    const suggested = groups.length
+      ? groups.flatMap((group) => {
+          const start = group.startLine
+            ? sourceLines.findIndex((line) => line[1] === group.startLine)
+            : 0
+          const end = group.endLine
+            ? sourceLines.findIndex((line) => line[1] === group.endLine) + 1
+            : sourceLines.length
+          return sourceLines
+            .slice(start, end)
+            .filter((line) => line[3].length >= 65 && !used.has(line[1]))
+            .slice(0, group.count)
+            .map((line) => {
+              used.add(line[1])
+              return {
+                groupId: group.id,
+                page: Number(line[2]),
+                startLine: line[1],
+                endLine: line[1],
+                quote: line[3],
+                reason: `Evidence for ${group.label}`,
+              }
+            })
+        })
+      : sourceLines
+          .filter((line) => line[3].length >= 65)
+          .slice(0, 6)
+          .map((line) => ({
+            page: Number(line[2]),
+            startLine: line[1],
+            endLine: line[1],
+            quote: line[3],
+            reason: 'A central claim in the paper.',
+          }))
     const answer = referenceRegression
       ? 'The source describes scaled attention. [p. 4](paper://page/4#line=p4-l29) See the encoder too. [p. 3](paper://page/3#line=p3-l18) [Invalid source](paper://page/4#line=p4-l999)\n\nAdditional context:'
-      : /Summarize the paper/.test(prompt)
-        ? /one concise paragraph/.test(prompt)
-          ? 'The Transformer uses attention to model sequences. [p. 4](paper://page/4#line=p4-l15)'
-          : [
-              '- **Problem**',
-              '  - Recurrent models process tokens sequentially.',
-              '  - Sequential computation limits training parallelism.',
-              '- **Method**',
-              '  - The Transformer uses attention. [p. 4](paper://page/4#line=p4-l15)',
-              '    - Queries and keys determine attention weights.',
-              '    - Weighted values produce each output.',
-              '  - Multiple heads capture different relationships.',
-              '- **Findings**',
-              '  - Translation quality improves on the evaluated benchmarks.',
-              '  - Parallel computation reduces training time.',
-              '- **Limitations**',
-              '  - Full attention compares every pair of tokens.',
-              '  - Longer sequences increase computational cost.',
-            ].join('\n')
-        : 'Attention combines queries, keys, and values: $QK^T$. [p. 4](paper://page/4#line=p4-l15)'
+      : tableRegression
+        ? '| Method | Cost | Parallelism | Evidence |\n| :--- | ---: | :---: | --- |\n| **Self-attention** | $n^2 d$ | High | [p. 4](paper://page/4#line=p4-l15) |\n| Recurrence | $n d^2$ | Sequential | Query, key, and value projections |\n\nThe costs depend on sequence length.'
+        : /Select important sentences to highlight in the PDF/.test(prompt)
+          ? JSON.stringify({ highlights: suggested })
+          : /Summarize the paper/.test(prompt)
+            ? /one concise paragraph/.test(prompt)
+              ? 'The Transformer uses attention to model sequences. [p. 4](paper://page/4#line=p4-l15)'
+              : [
+                  '- **Problem**',
+                  '  - Recurrent models process tokens sequentially.',
+                  '  - Sequential computation limits training parallelism.',
+                  '- **Method**',
+                  '  - The Transformer uses attention. [p. 4](paper://page/4#line=p4-l15)',
+                  '    - Queries and keys determine attention weights.',
+                  '    - Weighted values produce each output.',
+                  '  - Multiple heads capture different relationships.',
+                  '- **Findings**',
+                  '  - Translation quality improves on the evaluated benchmarks.',
+                  '  - Parallel computation reduces training time.',
+                  '- **Limitations**',
+                  '  - Full attention compares every pair of tokens.',
+                  '  - Longer sequences increase computational cost.',
+                ].join('\n')
+            : 'Attention combines queries, keys, and values: $QK^T$. [p. 4](paper://page/4#line=p4-l15)'
     reply({ turn: { id: turnId, status: 'inProgress' } })
     const timers = []
     timers.push(
@@ -67,7 +111,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
           notify('item/agentMessage/delta', {
             threadId,
             itemId,
-            delta: referenceRegression ? answer : answer.slice(0, 35),
+            delta: referenceRegression || tableRegression ? answer : answer.slice(0, 35),
           }),
         30,
       ),
@@ -101,7 +145,11 @@ createInterface({ input: process.stdin }).on('line', (line) => {
           }
           turns.delete(turnId)
         },
-        referenceRegression ? 2500 : /slow response/i.test(question) ? 2500 : 150,
+        referenceRegression || tableRegression
+          ? 2500
+          : /slow response/i.test(question)
+            ? 2500
+            : 150,
       ),
     )
     turns.set(turnId, { timers, threadId })

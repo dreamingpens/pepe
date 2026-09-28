@@ -37,9 +37,12 @@ export function usePaper() {
       setLoading(true)
       setError('')
       let needsPassword = false
-      const { getDocument } = await import('./pdf')
+      const { getDocument, VerbosityLevel } = await import('./pdf')
       if (current !== generation.current) return
       const task = getDocument({
+        verbosity: new URLSearchParams(location.search).has('pdfDebug')
+          ? VerbosityLevel.WARNINGS
+          : VerbosityLevel.ERRORS,
         ...(source.data ? { data: source.data } : { url: source.url }),
         cMapUrl: assetUrl('pdfjs/cmaps/'),
         cMapPacked: true,

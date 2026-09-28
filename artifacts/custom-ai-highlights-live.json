@@ -1,0 +1,1132 @@
+{
+  "date": "2026-09-28T07:25:45.217Z",
+  "paper": "LeJEPA: Provable and Scalable Self-Supervised Learning Without the Heuristics",
+  "reports": [
+    {
+      "mode": "sections",
+      "ms": 45307,
+      "calls": 1,
+      "status": {
+        "status": "ready",
+        "generatedAt": 1790580264731,
+        "model": "gpt-6-astra",
+        "count": 8,
+        "coverage": "18 of 50 pages; 1886 of 1886 main-text lines",
+        "mode": "sections",
+        "requested": 8,
+        "groups": [
+          {
+            "id": "section-1",
+            "label": "Opening / abstract",
+            "count": 1,
+            "requested": 1
+          },
+          {
+            "id": "section-2",
+            "label": "1 Introduction",
+            "count": 1,
+            "requested": 1
+          },
+          {
+            "id": "section-3",
+            "label": "2 Background and Notations",
+            "count": 1,
+            "requested": 1
+          },
+          {
+            "id": "section-4",
+            "label": "3 Latent Euclidean: Embeddings Should be Isotropic Gaussian",
+            "count": 1,
+            "requested": 1
+          },
+          {
+            "id": "section-5",
+            "label": "4 SIGReg: Reliable Isotropic Gaussian Regularization in High-Dimension",
+            "count": 1,
+            "requested": 1
+          },
+          {
+            "id": "section-6",
+            "label": "5 LeJEPA: Stable and Scalable Implementation",
+            "count": 1,
+            "requested": 1
+          },
+          {
+            "id": "section-7",
+            "label": "6 LeJEPA: Empirical Validation",
+            "count": 1,
+            "requested": 1
+          },
+          {
+            "id": "section-8",
+            "label": "7 Conclusion",
+            "count": 1,
+            "requested": 1
+          }
+        ]
+      },
+      "highlights": [
+        {
+          "id": "2578f38d-31ad-4f80-b2e2-06e7ccbb2bfb",
+          "origin": "ai",
+          "color": "green",
+          "text": "Second, we introduce a novel objective– Sketched Isotropic Gaussian Regularization (SIGReg)–to constrain embeddings to reach that ideal distribution.",
+          "reason": "Introduces the central regularizer used to enforce the proposed optimal embedding distribution.",
+          "basis": {
+            "mode": "sections",
+            "groupId": "section-1",
+            "label": "Opening / abstract"
+          },
+          "parts": [
+            {
+              "page": 1,
+              "line": "p1-l10",
+              "rects": [
+                {
+                  "x": 0.6877694933124183,
+                  "y": 0.2825080808080807,
+                  "width": 0.21458997617777778,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.0976470588235294,
+                  "y": 0.2983578282828282,
+                  "width": 0.8047124106666667,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.0976470588235294,
+                  "y": 0.3142075757575758,
+                  "width": 0.10058905133333332,
+                  "height": 0.012579040404040405
+                }
+              ]
+            }
+          ],
+          "createdAt": 1790580264727,
+          "stale": false
+        },
+        {
+          "id": "c7c2c59e-4271-4291-a198-454e515e4884",
+          "origin": "ai",
+          "color": "green",
+          "text": "Contribution 2: We introduce SIGReg, a distribution matching objective that uniquely combines provable correctness with computational efficiency at scale.",
+          "reason": "States the authors’ core contribution linking theoretical guarantees with scalable distribution matching.",
+          "basis": {
+            "mode": "sections",
+            "groupId": "section-2",
+            "label": "1 Introduction"
+          },
+          "parts": [
+            {
+              "page": 2,
+              "line": "p2-l85",
+              "rects": [
+                {
+                  "x": 0.5146503267973856,
+                  "y": 0.5610825757575757,
+                  "width": 0.4088817083333335,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.5146503267973856,
+                  "y": 0.5769323232323232,
+                  "width": 0.4088817083333335,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.5146503267973856,
+                  "y": 0.5927820707070707,
+                  "width": 0.38616605787036956,
+                  "height": 0.012579040404040405
+                }
+              ]
+            }
+          ],
+          "createdAt": 1790580264728,
+          "stale": false
+        },
+        {
+          "id": "0d1dd607-259d-40c6-959a-5e3f553b6e49",
+          "origin": "ai",
+          "color": "green",
+          "text": "A foundation model is any system, e.g., a DN, able to solve numerous downstream tasks without requir- ing any change in its internal parameters 𝜽 .",
+          "reason": "Defines the frozen-model, multiple-downstream-task setting that motivates the paper’s analysis.",
+          "basis": {
+            "mode": "sections",
+            "groupId": "section-3",
+            "label": "2 Background and Notations"
+          },
+          "parts": [
+            {
+              "page": 3,
+              "line": "p3-l68",
+              "rects": [
+                {
+                  "x": 0.5868721434905732,
+                  "y": 0.7684676767676768,
+                  "width": 0.3386948720192308,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.5146503267973856,
+                  "y": 0.7843174242424243,
+                  "width": 0.4116018888235294,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.5146503267973856,
+                  "y": 0.8001671717171717,
+                  "width": 0.2989068392814607,
+                  "height": 0.012579040404040405
+                }
+              ]
+            }
+          ],
+          "createdAt": 1790580264728,
+          "stale": false
+        },
+        {
+          "id": "bd98d080-33b0-46ad-8b90-1c84f68789ad",
+          "origin": "ai",
+          "color": "green",
+          "text": "These theoretical and empirical results establish our design principle for LeJEPA: embeddings 𝑓 𝜽 ( 𝒙 ) should follow an isotropic Gaussian distribution to minimize worst-case risk across downstream tasks encountered post-training .",
+          "reason": "Summarizes the authors’ theoretical motivation for choosing an isotropic Gaussian target.",
+          "basis": {
+            "mode": "sections",
+            "groupId": "section-4",
+            "label": "3 Latent Euclidean: Embeddings Should be Isotropic Gaussian"
+          },
+          "parts": [
+            {
+              "page": 6,
+              "line": "p6-l79",
+              "rects": [
+                {
+                  "x": 0.5341862745098039,
+                  "y": 0.2599386363636363,
+                  "width": 0.38967049466666664,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.5146503267973856,
+                  "y": 0.2757883838383838,
+                  "width": 0.4088832816405229,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.5146503267973856,
+                  "y": 0.2916381313131314,
+                  "width": 0.4088867221908501,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.5146503267973856,
+                  "y": 0.30748787878787887,
+                  "width": 0.34184604051475387,
+                  "height": 0.012579040404040405
+                }
+              ]
+            }
+          ],
+          "createdAt": 1790580264728,
+          "stale": false
+        },
+        {
+          "id": "1435b5ab-b1ff-4064-91e4-45dc5b44d376",
+          "origin": "ai",
+          "color": "green",
+          "text": "Although we may use only | A | to be a few hundreds, the cumulative number of sampled directions grows linearly with training time.",
+          "reason": "Explains why resampling projection directions can improve coverage without increasing the per-step projection count.",
+          "basis": {
+            "mode": "sections",
+            "groupId": "section-5",
+            "label": "4 SIGReg: Reliable Isotropic Gaussian Regularization in High-Dimension"
+          },
+          "parts": [
+            {
+              "page": 11,
+              "line": "p11-l46",
+              "rects": [
+                {
+                  "x": 0.17327559288092692,
+                  "y": 0.5639840909090909,
+                  "width": 0.31275463039358287,
+                  "height": 0.013245833333333333
+                },
+                {
+                  "x": 0.07647058823529411,
+                  "y": 0.5798338383838383,
+                  "width": 0.4088741712683008,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.07647058823529411,
+                  "y": 0.5956835858585858,
+                  "width": 0.24389283755789484,
+                  "height": 0.012579040404040405
+                }
+              ]
+            }
+          ],
+          "createdAt": 1790580264729,
+          "stale": false
+        },
+        {
+          "id": "b93ab2d8-749b-4d12-a13e-8a1e10822205",
+          "origin": "ai",
+          "color": "green",
+          "text": "The absence of prototypes, stop-gradients, and teacher-student networks makes (LeJEPA) appealing as it only contains one hyperparameter, 𝜆 , balancing the trade-off between the prediction and isotropic Gaussian terms.",
+          "reason": "Identifies the objective’s central trade-off and the anti-collapse machinery it removes.",
+          "basis": {
+            "mode": "sections",
+            "groupId": "section-6",
+            "label": "5 LeJEPA: Stable and Scalable Implementation"
+          },
+          "parts": [
+            {
+              "page": 12,
+              "line": "p12-l111",
+              "rects": [
+                {
+                  "x": 0.9012293964943552,
+                  "y": 0.13314065656565655,
+                  "width": 0.02230263863636363,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.5146503267973856,
+                  "y": 0.148990404040404,
+                  "width": 0.4088800804575163,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.5146503267973856,
+                  "y": 0.16484015151515147,
+                  "width": 0.40888051207189546,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.5146503267973856,
+                  "y": 0.18068989898989893,
+                  "width": 0.40887635307189524,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.5146503267973856,
+                  "y": 0.1965396464646464,
+                  "width": 0.31929156274509823,
+                  "height": 0.012579040404040405
+                }
+              ]
+            }
+          ],
+          "createdAt": 1790580264729,
+          "stale": false
+        },
+        {
+          "id": "0abad439-6b91-431d-ba41-070d7281f375",
+          "origin": "ai",
+          "color": "green",
+          "text": "We observe that in-domain pretraining with LeJEPA substantially outperforms state-of-the-art frontier models (DINOv2, DINOv3) on both linear probing and full finetuning .",
+          "reason": "Highlights the reported Galaxy10 result supporting domain-specific pretraining over generic model transfer.",
+          "basis": {
+            "mode": "sections",
+            "groupId": "section-7",
+            "label": "6 LeJEPA: Empirical Validation"
+          },
+          "parts": [
+            {
+              "page": 17,
+              "line": "p17-l27",
+              "rects": [
+                {
+                  "x": 0.8447677897229762,
+                  "y": 0.2916381313131314,
+                  "width": 0.07876201653846152,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.5146503267973856,
+                  "y": 0.3074866161616161,
+                  "width": 0.40951267300000005,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.5146503267973856,
+                  "y": 0.3233363636363634,
+                  "width": 0.4109137531581704,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.5146503267973856,
+                  "y": 0.339186111111111,
+                  "width": 0.41172104933333276,
+                  "height": 0.012579040404040405
+                }
+              ]
+            }
+          ],
+          "createdAt": 1790580264729,
+          "stale": false
+        },
+        {
+          "id": "9bdaf523-4f5f-4439-8d2f-646fb0d14b90",
+          "origin": "ai",
+          "color": "green",
+          "text": "We validate LeJEPA across domains and over 60 archi- tectures including gigantic versions with 1.8B parameters.",
+          "reason": "Summarizes the reported breadth of architectural validation and model scaling.",
+          "basis": {
+            "mode": "sections",
+            "groupId": "section-8",
+            "label": "7 Conclusion"
+          },
+          "parts": [
+            {
+              "page": 18,
+              "line": "p18-l35",
+              "rects": [
+                {
+                  "x": 0.09600490196078432,
+                  "y": 0.6095219696969697,
+                  "width": 0.39206200310784356,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.07647058823529411,
+                  "y": 0.6253717171717171,
+                  "width": 0.4117335188620916,
+                  "height": 0.012579040404040405
+                }
+              ]
+            }
+          ],
+          "createdAt": 1790580264731,
+          "stale": false
+        }
+      ]
+    },
+    {
+      "mode": "summary",
+      "ms": 80484,
+      "calls": 2,
+      "status": {
+        "status": "ready",
+        "generatedAt": 1790580345216,
+        "model": "gpt-6-astra",
+        "count": 14,
+        "coverage": "19 of 50 pages; 1886 of 1886 main-text lines",
+        "mode": "summary",
+        "requested": 16,
+        "groups": [
+          {
+            "id": "summary-1",
+            "label": "JEPA prediction objectives permit complete collapse and low-dimensional representations. p. 2",
+            "count": 1,
+            "requested": 1
+          },
+          {
+            "id": "summary-2",
+            "label": "Existing anti-collapse recipes rely on heuristics and delicate hyperparameter balancing. p. 2",
+            "count": 1,
+            "requested": 1
+          },
+          {
+            "id": "summary-3",
+            "label": "Linear-probe analysis favors isotropy when feature spans and energy match. p. 5",
+            "count": 1,
+            "requested": 1
+          },
+          {
+            "id": "summary-4",
+            "label": "Authors identify isotropic Gaussians as uniquely optimal for nonlinear-probe integrated squared bias. p. 6",
+            "count": 1,
+            "requested": 1
+          },
+          {
+            "id": "summary-5",
+            "label": "This conclusion requires covariance constraints and additional regularity assumptions. p. 6",
+            "count": 1,
+            "requested": 1
+          },
+          {
+            "id": "summary-6",
+            "label": "LeJEPA combines cross-view prediction with Sketched Isotropic Gaussian Regularization, SIGReg. p. 12",
+            "count": 1,
+            "requested": 1
+          },
+          {
+            "id": "summary-7",
+            "label": "SIGReg averages Gaussian goodness-of-fit statistics across one-dimensional embedding projections. p. 7",
+            "count": 1,
+            "requested": 1
+          },
+          {
+            "id": "summary-8",
+            "label": "Epps–Pulley characteristic-function matching supports differentiable computation and distributed averaging. p. 9",
+            "count": 1,
+            "requested": 1
+          },
+          {
+            "id": "summary-9",
+            "label": "The objective removes stop-gradients and teacher–student networks using one trade-off parameter. p. 12",
+            "count": 0,
+            "requested": 1
+          },
+          {
+            "id": "summary-10",
+            "label": "ImageNet-1K frozen-backbone linear evaluation reaches 79% with ViT-H/14. p. 1",
+            "count": 1,
+            "requested": 1
+          },
+          {
+            "id": "summary-11",
+            "label": "Fifty architectures achieve 91.5–95% ImageNet-10 frozen-backbone linear-probe accuracy. p. 14",
+            "count": 1,
+            "requested": 1
+          },
+          {
+            "id": "summary-12",
+            "label": "Galaxy10 experiments show in-domain LeJEPA outperforming DINOv2/v3 transfer across evaluated settings. p. 16",
+            "count": 1,
+            "requested": 1
+          },
+          {
+            "id": "summary-13",
+            "label": "Rescaled training loss reaches nearly 99% downstream-performance correlation in reported experiments. p. 15",
+            "count": 1,
+            "requested": 1
+          },
+          {
+            "id": "summary-14",
+            "label": "Directional-test consistency assumes increasingly dense coverage and calibrated rejection thresholds. p. 36",
+            "count": 0,
+            "requested": 1
+          },
+          {
+            "id": "summary-15",
+            "label": "Minibatch estimation introduces loss and gradient bias of order $O(1/N)$. p. 12",
+            "count": 1,
+            "requested": 1
+          },
+          {
+            "id": "summary-16",
+            "label": "Practical training still selects learning rates and uses warm-up/cosine scheduling. p. 14",
+            "count": 1,
+            "requested": 1
+          }
+        ]
+      },
+      "highlights": [
+        {
+          "id": "b9c1079a-e189-4019-87f7-4cc440c6527f",
+          "origin": "ai",
+          "color": "pink",
+          "text": "To mitigate such shortcut solutions, state-of-the-art recipes rely on heuristics–stop-gradient [Chen et al., 2020a], asymmetric view generation [Wang et al., 2022], teacher–student networks with carefully tuned EMA schedules [Caron et al., 2021, Tian et al., 2021], ex- plicit normalization and whitening layers [Ermolov et al., 2021, Chen et al., 2021]–and a delicate balance of hyperpa- rameters.",
+          "reason": "Directly lists the anti-collapse heuristics and states that existing recipes require delicate hyperparameter balancing.",
+          "basis": {
+            "mode": "summary",
+            "groupId": "summary-2",
+            "label": "Existing anti-collapse recipes rely on heuristics and delicate hyperparameter balancing. p. 2"
+          },
+          "parts": [
+            {
+              "page": 2,
+              "line": "p2-l35",
+              "rects": [
+                {
+                  "x": 0.21343973390196075,
+                  "y": 0.601530808080808,
+                  "width": 0.2739382913333333,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.07647058823529411,
+                  "y": 0.6173805555555555,
+                  "width": 0.40887798444444445,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.07647058823529411,
+                  "y": 0.633230303030303,
+                  "width": 0.4088817083333336,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.07647058823529411,
+                  "y": 0.6490800505050506,
+                  "width": 0.40888008045751645,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.07647058823529411,
+                  "y": 0.664929797979798,
+                  "width": 0.41160481900000007,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.07598202614379085,
+                  "y": 0.6807795454545454,
+                  "width": 0.4113967764705884,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.07647058823529411,
+                  "y": 0.696629292929293,
+                  "width": 0.4115901681176475,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.07647058823529411,
+                  "y": 0.7124790404040404,
+                  "width": 0.062372257825024945,
+                  "height": 0.012579040404040405
+                }
+              ]
+            }
+          ],
+          "createdAt": 1790580345211,
+          "stale": false
+        },
+        {
+          "id": "d6f6b032-4459-4476-9e12-e2e1a299b39a",
+          "origin": "ai",
+          "color": "pink",
+          "text": "From the above lemmas. 1 and 2 we obtain that the distribution of features must be isotropic.",
+          "reason": "States the authors’ linear-probe conclusion; the surrounding comparison fixes the feature column span and total energy, so this is not an unrestricted claim about arbitrary representations.",
+          "basis": {
+            "mode": "summary",
+            "groupId": "summary-3",
+            "label": "Linear-probe analysis favors isotropy when feature spans and energy match. p. 5"
+          },
+          "parts": [
+            {
+              "page": 5,
+              "line": "p5-l81",
+              "rects": [
+                {
+                  "x": 0.5341862745098039,
+                  "y": 0.38689191919191923,
+                  "width": 0.3893384080000002,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.5146503267973856,
+                  "y": 0.4027416666666668,
+                  "width": 0.3196754809777781,
+                  "height": 0.012579040404040405
+                }
+              ]
+            }
+          ],
+          "createdAt": 1790580345212,
+          "stale": false
+        },
+        {
+          "id": "661ada43-aae0-4e5a-9969-4722445eca43",
+          "origin": "ai",
+          "color": "pink",
+          "text": "and among distributions with a scalar-based covariance con- straint, the isotropic Gaussian is the unique minimizer of the integrated square bias.",
+          "reason": "This concluding clause of Theorem 1 explicitly claims unique optimality for integrated squared bias in the nonlinear-probe analysis, subject to a covariance constraint.",
+          "basis": {
+            "mode": "summary",
+            "groupId": "summary-4",
+            "label": "Authors identify isotropic Gaussians as uniquely optimal for nonlinear-probe integrated squared bias. p. 6"
+          },
+          "parts": [
+            {
+              "page": 6,
+              "line": "p6-l48",
+              "rects": [
+                {
+                  "x": 0.08736111111111111,
+                  "y": 0.5871345959595959,
+                  "width": 0.38953311698823545,
+                  "height": 0.01132121212121212
+                },
+                {
+                  "x": 0.08736111111111111,
+                  "y": 0.6016636363636363,
+                  "width": 0.38709144319999994,
+                  "height": 0.01132121212121212
+                },
+                {
+                  "x": 0.08736111111111111,
+                  "y": 0.6161926767676768,
+                  "width": 0.14369472268907568,
+                  "height": 0.01132121212121212
+                }
+              ]
+            }
+          ],
+          "createdAt": 1790580345212,
+          "stale": false
+        },
+        {
+          "id": "bd5e8ef5-5b30-4e08-9e69-0be52f0485b1",
+          "origin": "ai",
+          "color": "pink",
+          "text": "Numerous additional details and discussions on the regularity assumptions we employed are provided in Sec- tion A.",
+          "reason": "Explicitly acknowledges additional regularity assumptions; the immediately preceding theorem also restricts the result to distributions satisfying a scalar-based covariance constraint.",
+          "basis": {
+            "mode": "summary",
+            "groupId": "summary-5",
+            "label": "This conclusion requires covariance constraints and additional regularity assumptions. p. 6"
+          },
+          "parts": [
+            {
+              "page": 6,
+              "line": "p6-l51",
+              "rects": [
+                {
+                  "x": 0.09600490196078432,
+                  "y": 0.6437732323232324,
+                  "width": 0.38933840799999997,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.07647058823529411,
+                  "y": 0.6596229797979799,
+                  "width": 0.4116044771460786,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.07647058823529411,
+                  "y": 0.6754727272727273,
+                  "width": 0.04723188280295724,
+                  "height": 0.012579040404040405
+                }
+              ]
+            }
+          ],
+          "createdAt": 1790580345212,
+          "stale": false
+        },
+        {
+          "id": "826e686e-cfc6-4be1-ac2e-7c9bdf085708",
+          "origin": "ai",
+          "color": "pink",
+          "text": "The final total loss simply combines the above prediction loss along with SIGReg on each views as per",
+          "reason": "Directly introduces the combination of prediction loss and per-view SIGReg; the preceding prediction-loss definition compares views of the same sample.",
+          "basis": {
+            "mode": "summary",
+            "groupId": "summary-6",
+            "label": "LeJEPA combines cross-view prediction with Sketched Isotropic Gaussian Regularization, SIGReg. p. 12"
+          },
+          "parts": [
+            {
+              "page": 12,
+              "line": "p12-l85",
+              "rects": [
+                {
+                  "x": 0.19150403220521645,
+                  "y": 0.765909595959596,
+                  "width": 0.29384347767517577,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.07647058823529411,
+                  "y": 0.7817593434343435,
+                  "width": 0.40888327109411776,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.07598202614379085,
+                  "y": 0.7976090909090909,
+                  "width": 0.024011168300653595,
+                  "height": 0.012579040404040405
+                }
+              ]
+            }
+          ],
+          "createdAt": 1790580345212,
+          "stale": false
+        },
+        {
+          "id": "6b24d875-d44f-41e1-b8b7-7c0b8bd817d1",
+          "origin": "ai",
+          "color": "pink",
+          "text": "We replace the maximum over 𝒂 ∈ A in thm. 2 by an average in (SIGReg) to avoid sparse gradient over the directions in A .",
+          "reason": "Explicitly establishes averaging across directions, rather than taking their maximum; the surrounding SIGReg definition identifies the averaged quantities as directional Gaussian test statistics.",
+          "basis": {
+            "mode": "summary",
+            "groupId": "summary-7",
+            "label": "SIGReg averages Gaussian goodness-of-fit statistics across one-dimensional embedding projections. p. 7"
+          },
+          "parts": [
+            {
+              "page": 7,
+              "line": "p7-l101",
+              "rects": [
+                {
+                  "x": 0.5341862745098039,
+                  "y": 0.6483047979797981,
+                  "width": 0.38998425761437905,
+                  "height": 0.013245833333333333
+                },
+                {
+                  "x": 0.5146503267973856,
+                  "y": 0.6641545454545454,
+                  "width": 0.40888082956209165,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.5146503267973856,
+                  "y": 0.6800042929292931,
+                  "width": 0.12882241340946493,
+                  "height": 0.013245833333333333
+                }
+              ]
+            }
+          ],
+          "createdAt": 1790580345212,
+          "stale": false
+        },
+        {
+          "id": "0195ec20-b3eb-496b-a73a-d50d1b4bed8d",
+          "origin": "ai",
+          "color": "pink",
+          "text": "is naturally differentiable and easily computed in distributed settings via efficient all_reduce operations, as the ECF is a simple average of complex exponentials.",
+          "reason": "This clause directly explains why empirical characteristic-function computation is differentiable and supports distributed averaging.",
+          "basis": {
+            "mode": "summary",
+            "groupId": "summary-8",
+            "label": "Epps–Pulley characteristic-function matching supports differentiable computation and distributed averaging. p. 9"
+          },
+          "parts": [
+            {
+              "page": 9,
+              "line": "p9-l105",
+              "rects": [
+                {
+                  "x": 0.7144912320111495,
+                  "y": 0.6932732323232325,
+                  "width": 0.20967170583852354,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.5146503267973856,
+                  "y": 0.7091229797979798,
+                  "width": 0.4088801470588236,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.5146503267973856,
+                  "y": 0.7249727272727273,
+                  "width": 0.4092968166666672,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.5146503267973856,
+                  "y": 0.7408224747474748,
+                  "width": 0.09538922644642862,
+                  "height": 0.012579040404040405
+                }
+              ]
+            }
+          ],
+          "createdAt": 1790580345213,
+          "stale": false
+        },
+        {
+          "id": "2088ad17-d565-4269-b270-493830ae79d3",
+          "origin": "ai",
+          "color": "pink",
+          "text": "As an example, using imagenet-1k for pretraining and linear evaluation with frozen backbone, LeJEPA reaches 79% with a ViT-H/14.",
+          "reason": "Reports the exact dataset, frozen-backbone evaluation protocol, architecture, and 79% result in the summary point.",
+          "basis": {
+            "mode": "summary",
+            "groupId": "summary-10",
+            "label": "ImageNet-1K frozen-backbone linear evaluation reaches 79% with ViT-H/14. p. 1"
+          },
+          "parts": [
+            {
+              "page": 1,
+              "line": "p1-l17",
+              "rects": [
+                {
+                  "x": 0.16475938117941175,
+                  "y": 0.3934563131313131,
+                  "width": 0.7382355459147059,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.0976470588235294,
+                  "y": 0.40930606060606056,
+                  "width": 0.2067122502026143,
+                  "height": 0.012579040404040405
+                }
+              ]
+            }
+          ],
+          "createdAt": 1790580345213,
+          "stale": false
+        },
+        {
+          "id": "0176f6c9-9baf-436e-9493-5214dfb26b7c",
+          "origin": "ai",
+          "color": "pink",
+          "text": "All models are able to learn high-quality representations reaching between 91.5% to 95% top 1 accuracy with frozen backbone linear prob- ing.",
+          "reason": "Directly reports the accuracy range and evaluation protocol; the preceding sentence identifies approximately 50 architectures from eight families pretrained on ImageNet-10.",
+          "basis": {
+            "mode": "summary",
+            "groupId": "summary-11",
+            "label": "Fifty architectures achieve 91.5–95% ImageNet-10 frozen-backbone linear-probe accuracy. p. 14"
+          },
+          "parts": [
+            {
+              "page": 14,
+              "line": "p14-l64",
+              "rects": [
+                {
+                  "x": 0.31848964311982586,
+                  "y": 0.534189898989899,
+                  "width": 0.16685879059259268,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.07647058823529411,
+                  "y": 0.5500396464646464,
+                  "width": 0.41025205419607863,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.07647058823529411,
+                  "y": 0.565889393939394,
+                  "width": 0.4115993981735294,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.07647058823529411,
+                  "y": 0.5817391414141414,
+                  "width": 0.029735999100178264,
+                  "height": 0.012579040404040405
+                }
+              ]
+            }
+          ],
+          "createdAt": 1790580345214,
+          "stale": false
+        },
+        {
+          "id": "973ddbfe-3885-459f-b67f-74b22ed4268a",
+          "origin": "ai",
+          "color": "pink",
+          "text": "We observe that in-domain pretraining with LeJEPA substantially outperforms state-of-the-art frontier models (DINOv2, DINOv3) on both linear probing and full finetuning .",
+          "reason": "Explicitly names both comparison methods and evaluation settings in the Galaxy10 experiment, supporting the reported in-domain advantage without generalizing beyond the evaluated conditions.",
+          "basis": {
+            "mode": "summary",
+            "groupId": "summary-12",
+            "label": "Galaxy10 experiments show in-domain LeJEPA outperforming DINOv2/v3 transfer across evaluated settings. p. 16"
+          },
+          "parts": [
+            {
+              "page": 17,
+              "line": "p17-l27",
+              "rects": [
+                {
+                  "x": 0.8447677897229762,
+                  "y": 0.2916381313131314,
+                  "width": 0.07876201653846152,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.5146503267973856,
+                  "y": 0.3074866161616161,
+                  "width": 0.40951267300000005,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.5146503267973856,
+                  "y": 0.3233363636363634,
+                  "width": 0.4109137531581704,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.5146503267973856,
+                  "y": 0.339186111111111,
+                  "width": 0.41172104933333276,
+                  "height": 0.012579040404040405
+                }
+              ]
+            }
+          ],
+          "createdAt": 1790580345214,
+          "stale": false
+        },
+        {
+          "id": "ccc7d511-1e6c-42a4-b448-b637cdffb4bc",
+          "origin": "ai",
+          "color": "pink",
+          "text": "By setting 𝛼 ≈ 0 . 4, LeJEPA’s training loss is able to achieve nearly 99% correlation with downstream performance across multiple datasets and models.",
+          "reason": "Directly reports the nearly 99% correlation after applying the loss-rescaling exponent defined in Equation (8); this is an experimental observation, not a universal guarantee.",
+          "basis": {
+            "mode": "summary",
+            "groupId": "summary-13",
+            "label": "Rescaled training loss reaches nearly 99% downstream-performance correlation in reported experiments. p. 15"
+          },
+          "parts": [
+            {
+              "page": 15,
+              "line": "p15-l100",
+              "rects": [
+                {
+                  "x": 0.5146503267973856,
+                  "y": 0.5912896464646464,
+                  "width": 0.40888459739869276,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.5146503267973856,
+                  "y": 0.607139393939394,
+                  "width": 0.40888170833333354,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.5146503267973856,
+                  "y": 0.6229891414141414,
+                  "width": 0.29439483000000005,
+                  "height": 0.012579040404040405
+                }
+              ]
+            }
+          ],
+          "createdAt": 1790580345215,
+          "stale": false
+        },
+        {
+          "id": "b15d8d1c-605a-4a08-9781-6a7ea07024d4",
+          "origin": "ai",
+          "color": "pink",
+          "text": "therefore both the loss and its derivative have a bias of order 𝑂 ( 1 / 𝑛 ) .",
+          "reason": "The theorem’s concluding clause explicitly states the inverse-sample-size bias for both the estimated loss and its derivative; surrounding text uses N for the minibatch size.",
+          "basis": {
+            "mode": "summary",
+            "groupId": "summary-15",
+            "label": "Minibatch estimation introduces loss and gradient bias of order $O(1/N)$. p. 12"
+          },
+          "parts": [
+            {
+              "page": 12,
+              "line": "p12-l26",
+              "rects": [
+                {
+                  "x": 0.08736111111111111,
+                  "y": 0.27713712121212114,
+                  "width": 0.3873831735215687,
+                  "height": 0.01132121212121212
+                },
+                {
+                  "x": 0.08765359477124182,
+                  "y": 0.29166489898989906,
+                  "width": 0.0756430117647059,
+                  "height": 0.01132121212121212
+                }
+              ]
+            }
+          ],
+          "createdAt": 1790580345215,
+          "stale": false
+        },
+        {
+          "id": "277b87ed-2a6b-4bfa-b9d9-dc58251179aa",
+          "origin": "ai",
+          "color": "pink",
+          "text": "AdamW optimizer with lr ∈ { 5 𝑒 − 3 , 5 𝑒 − 4 } and wd ∈ { 1 𝑒 − 1 , 1 𝑒 − 2 , 1 𝑒 − 5 } –no scheduler on weight-decay, standard linear warm-up cosine-annealing for lr",
+          "reason": "The experimental-settings bullet directly specifies learning-rate choices and warm-up/cosine scheduling, qualifying the broader rhetoric about removing heuristics.",
+          "basis": {
+            "mode": "summary",
+            "groupId": "summary-16",
+            "label": "Practical training still selects learning rates and uses warm-up/cosine scheduling. p. 14"
+          },
+          "parts": [
+            {
+              "page": 14,
+              "line": "p14-l112",
+              "rects": [
+                {
+                  "x": 0.561336228583878,
+                  "y": 0.7893454545454546,
+                  "width": 0.3513061844880176,
+                  "height": 0.01132121212121212
+                },
+                {
+                  "x": 0.5662401960784313,
+                  "y": 0.8038732323232323,
+                  "width": 0.3482329065620916,
+                  "height": 0.01132121212121212
+                },
+                {
+                  "x": 0.5662401960784313,
+                  "y": 0.8184022727272726,
+                  "width": 0.3112307764705881,
+                  "height": 0.01132121212121212
+                }
+              ]
+            }
+          ],
+          "createdAt": 1790580345215,
+          "stale": false
+        },
+        {
+          "id": "69f67258-fa6d-4161-aa6d-9e8b8b4c69fd",
+          "origin": "ai",
+          "color": "pink",
+          "text": "Alas, JEPA’s prediction task admits failure modes, such as representation collapse, where 𝑓 𝜽 maps all inputs to nearly identical embeddings ( complete collapse ) or to a low- dimensional subspace ( dimensional collapse ) [Jing et al., 2021][Jing et al., 2021, Cosentino et al., 2022, Balestriero and LeCun, 2022].",
+          "reason": "Explicitly identifies complete collapse and dimensional collapse as failure modes of JEPA’s prediction task.",
+          "basis": {
+            "mode": "summary",
+            "groupId": "summary-1",
+            "label": "JEPA prediction objectives permit complete collapse and low-dimensional representations. p. 2"
+          },
+          "parts": [
+            {
+              "page": 2,
+              "line": "p2-l30",
+              "rects": [
+                {
+                  "x": 0.09600490196078432,
+                  "y": 0.5222820707070707,
+                  "width": 0.3893407521411767,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.07647058823529411,
+                  "y": 0.5381318181818182,
+                  "width": 0.4088815143071896,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.07647058823529411,
+                  "y": 0.5539815656565656,
+                  "width": 0.4115906239228759,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.07647058823529411,
+                  "y": 0.5698313131313131,
+                  "width": 0.41090743700000015,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.07647058823529411,
+                  "y": 0.5856810606060606,
+                  "width": 0.40888170833333354,
+                  "height": 0.012579040404040405
+                },
+                {
+                  "x": 0.07647058823529411,
+                  "y": 0.601530808080808,
+                  "width": 0.12935974868518518,
+                  "height": 0.012579040404040405
+                }
+              ]
+            }
+          ],
+          "createdAt": 1790580345216,
+          "stale": false
+        }
+      ]
+    }
+  ]
+}

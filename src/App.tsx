@@ -10,8 +10,17 @@ import { Dashboard } from './Dashboard'
 import { ChatPanel } from './ChatPanel'
 import { PaperPopover } from './PaperPopover'
 import { PaperSummary } from './PaperSummary'
+import { HighlightActions, HighlightsPanel, HighlightToolbar } from './Highlights'
+import { PaperReview } from './PaperReview'
 import { invoke } from './api'
-import type { LibraryState, PaperIndex, PaperRecord, Settings, Source } from './types'
+import type {
+  HighlightSelection,
+  LibraryState,
+  PaperIndex,
+  PaperRecord,
+  Settings,
+  Source,
+} from './types'
 
 const initialLibrary: LibraryState = {
   root: '',
@@ -26,15 +35,17 @@ const initialLibrary: LibraryState = {
     summaryFormat: 'bullets',
   },
 }
-function savedPreferences(): { width: number; tone: Tone } {
+function savedPreferences(): { width: number; zoom: number; tone: Tone; focusMode: boolean } {
   try {
     const value = JSON.parse(localStorage.getItem('pepe:reading-preferences') || '{}')
     return {
       width: Number.isFinite(value.width) ? Math.max(480, Math.min(1600, value.width)) : 880,
+      zoom: Number.isFinite(value.zoom) ? Math.max(0.5, Math.min(3, value.zoom)) : 1,
       tone: ['warm', 'light', 'night'].includes(value.tone) ? value.tone : 'warm',
+      focusMode: value.focusMode === true,
     }
   } catch {
-    return { width: 880, tone: 'warm' }
+    return { width: 880, zoom: 1, tone: 'warm', focusMode: false }
   }
 }
 export function App() {
@@ -51,6 +62,29 @@ export function App() {
     [interaction, setInteraction] = useState<PaperInteraction | null>(null),
     [requestedChatId, setRequestedChatId] = useState('')
   const [backStack, setBackStack] = useState<PaperRecord[]>([])
+  const [highlightSelection, setHighlightSelection] = useState<HighlightSelection | null>(null)
+  const selectHighlightText = useCallback((selection: HighlightSelection | null) => {
+    setHighlightSelection(selection)
+    if (selection) setInteraction((current) => (current?.kind === 'highlight' ? null : current))
+  }, [])
+  const updateRecord = useCallback(
+    (paper: PaperRecord) =>
+      setLibrary((library) => ({
+        ...library,
+        papers: library.papers.map((current) => (current.id === paper.id ? paper : current)),
+      })),
+    [],
+  )
+  useEffect(() => {
+    setHighlightSelection(null)
+    setInteraction((current) => (current?.kind === 'highlight' ? null : current))
+  }, [
+    paper?.record?.id,
+    paper?.record?.documentVersion,
+    panel,
+    preferences.width,
+    preferences.zoom,
+  ])
   const dragDepth = useRef(0),
     inputRef = useRef<HTMLInputElement>(null),
     readerRef = useRef<ReaderHandle>(null),
@@ -144,23 +178,48 @@ export function App() {
     (settings: Settings) => setLibrary((value) => ({ ...value, settings })),
     [],
   )
-  const toggleChat = useCallback(() => {
+  const toggleChat = useCallback(async () => {
     if (!paper) return
+    if (panel === 'chat') {
+      closePanel()
+      return
+    }
     const selection = window.getSelection(),
       node = selection?.anchorNode,
       element = node instanceof Element ? node : node?.parentElement,
       pageElement = element?.closest<HTMLElement>('.pdf-page'),
       text = selection?.toString().trim()
-    if (pageElement && text) {
+    if (preferences.focusMode) {
+      const focused = await readerRef.current?.focusedPassage()
+      if (readerRef.current?.documentId !== paper.pdf.loadingTask.docId) return
+      setPassage(focused || null)
+      selection?.removeAllRanges()
+    } else if (pageElement && text) {
       setPassage({ text, page: Number(pageElement.dataset.pageNumber) })
       selection?.removeAllRanges()
     }
     setInteraction(null)
-    setPanel((current) => (current === 'chat' ? null : 'chat'))
-  }, [paper])
+    setPanel('chat')
+  }, [paper, panel, preferences.focusMode, closePanel])
+  const toggleFocus = useCallback(() => {
+    if (!paper) return
+    setPreferences((value) => ({ ...value, focusMode: !value.focusMode }))
+    window.getSelection()?.removeAllRanges()
+    setHighlightSelection(null)
+    setInteraction(null)
+    closePanel()
+  }, [paper, closePanel])
   const openChooser = useCallback(() => inputRef.current?.click(), [])
   const setWidth = useCallback(
-    (width: number) => setPreferences((value) => ({ ...value, width })),
+    (width: number) => setPreferences((value) => ({ ...value, width, zoom: 1 })),
+    [],
+  )
+  const setZoom = useCallback(
+    (zoom: number) =>
+      setPreferences((value) => ({
+        ...value,
+        zoom: Math.max(0.5, Math.min(3, Math.round(zoom * 10) / 10)),
+      })),
     [],
   )
   const setTone = useCallback((tone: Tone) => setPreferences((value) => ({ ...value, tone })), [])
@@ -174,18 +233,25 @@ export function App() {
   }, [close, refresh])
   const runCommand = useCallback(
     (command: ReaderCommand) => {
-      if (command === 'toggle-chat') toggleChat()
+      if (command === 'toggle-chat') void toggleChat()
+      if (command === 'toggle-focus') toggleFocus()
       if (command === 'toggle-paper' && paper)
         setPanel((current) => (current === 'paper' ? null : 'paper'))
       if (command === 'open-paper') openChooser()
       if (command === 'go-home') home()
       if (command === 'zoom-in')
-        setPreferences((value) => ({ ...value, width: Math.min(1600, value.width + 80) }))
+        setPreferences((value) => ({
+          ...value,
+          zoom: Math.min(3, Math.round((value.zoom + 0.1) * 10) / 10),
+        }))
       if (command === 'zoom-out')
-        setPreferences((value) => ({ ...value, width: Math.max(480, value.width - 80) }))
-      if (command === 'reset-zoom') setWidth(880)
+        setPreferences((value) => ({
+          ...value,
+          zoom: Math.max(0.5, Math.round((value.zoom - 0.1) * 10) / 10),
+        }))
+      if (command === 'reset-zoom') setZoom(1)
     },
-    [toggleChat, paper, openChooser, setWidth, home],
+    [toggleChat, toggleFocus, paper, openChooser, setZoom, home],
   )
   useEffect(() => window.pepe?.onCommand(runCommand), [runCommand])
   useEffect(() => {
@@ -197,6 +263,7 @@ export function App() {
     const handleKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return
       if (event.key === 'Escape') {
+        setHighlightSelection(null)
         setInteraction(null)
         closePanel()
         return
@@ -204,23 +271,26 @@ export function App() {
       if (!(isMac ? event.metaKey : event.ctrlKey)) return
       const key = event.key.toLowerCase(),
         command: ReaderCommand | undefined =
-          key === 'h' && event.shiftKey
-            ? 'go-home'
-            : key === 'l'
-              ? event.shiftKey
-                ? 'toggle-paper'
-                : 'toggle-chat'
-              : key === 'o'
-                ? 'open-paper'
-                : key === '+' || key === '='
-                  ? 'zoom-in'
-                  : key === '-'
-                    ? 'zoom-out'
-                    : key === '0'
-                      ? 'reset-zoom'
-                      : undefined
+          key === 'f' && event.shiftKey
+            ? 'toggle-focus'
+            : key === 'h' && event.shiftKey
+              ? 'go-home'
+              : key === 'l'
+                ? event.shiftKey
+                  ? 'toggle-paper'
+                  : 'toggle-chat'
+                : key === 'o'
+                  ? 'open-paper'
+                  : key === '+' || key === '='
+                    ? 'zoom-in'
+                    : key === '-'
+                      ? 'zoom-out'
+                      : key === '0'
+                        ? 'reset-zoom'
+                        : undefined
       if (command) {
         event.preventDefault()
+        if (command === 'toggle-focus' && event.repeat) return
         runCommand(command)
       }
     }
@@ -305,6 +375,17 @@ export function App() {
               <span>{record?.title || paper.title}</span>
               <Icon name="down" size={11} />
             </button>
+            {preferences.focusMode && (
+              <button
+                className="focus-mode-indicator"
+                aria-label="Turn off focus mode"
+                title={`Turn off focus mode · ${commandKey}⇧F`}
+                onClick={toggleFocus}
+              >
+                <span>Focus · ↑ ↓</span>
+                <Icon name="close" size={12} />
+              </button>
+            )}
           </header>
           <Suspense fallback={<div className="loading-indicator">Opening paper…</div>}>
             <PdfReader
@@ -312,8 +393,15 @@ export function App() {
               ref={attachReader}
               paper={paper}
               preferredWidth={preferences.width}
+              zoom={preferences.zoom}
+              focusMode={preferences.focusMode}
               onPageChange={setPage}
               index={index}
+              highlights={
+                record?.documentVersion === paper.record?.documentVersion ? record?.highlights : []
+              }
+              highlightVisibility={record?.highlightVisibility}
+              onSelection={record ? selectHighlightText : undefined}
               onInteraction={(interaction) => {
                 if (record) setInteraction(interaction)
               }}
@@ -328,6 +416,7 @@ export function App() {
           onFile={openChooser}
           onSample={() => void sample()}
           onRefresh={refresh}
+          onUpdate={updateRecord}
           onSettings={onSettings}
           onSource={(record, source) => {
             pendingSource.current = source
@@ -364,21 +453,37 @@ export function App() {
             }}
             width={preferences.width}
             setWidth={setWidth}
+            zoom={preferences.zoom}
+            setZoom={setZoom}
+            focusMode={preferences.focusMode}
+            toggleFocus={toggleFocus}
             tone={preferences.tone}
             setTone={setTone}
             commandKey={commandKey}
             loading={loading}
             summary={
               record ? (
-                <PaperSummary
-                  key={record.id}
-                  paper={record}
-                  onRefresh={refresh}
-                  onSource={(source) => {
-                    onSource(source)
-                    closePanel()
-                  }}
-                />
+                <>
+                  <PaperReview key={`review-${record.id}`} paper={record} onUpdate={updateRecord} />
+                  <HighlightsPanel
+                    key={`highlights-${record.id}`}
+                    paper={record}
+                    onUpdate={updateRecord}
+                    onSource={(source) => {
+                      onSource(source)
+                      closePanel()
+                    }}
+                  />
+                  <PaperSummary
+                    key={record.id}
+                    paper={record}
+                    onRefresh={refresh}
+                    onSource={(source) => {
+                      onSource(source)
+                      closePanel()
+                    }}
+                  />
+                </>
               ) : null
             }
             actions={
@@ -452,7 +557,7 @@ export function App() {
           />
         </>
       )}
-      {interaction && record && (
+      {interaction && interaction.kind !== 'highlight' && record && (
         <PaperPopover
           key={
             interaction.kind === 'citation'
@@ -471,6 +576,24 @@ export function App() {
             setInteraction(null)
             setPanel('chat')
           }}
+        />
+      )}
+      {interaction?.kind === 'highlight' && record && (
+        <HighlightActions
+          key={`${record.id}:${interaction.highlightIds.join(',')}`}
+          interaction={interaction}
+          paper={record}
+          onUpdate={updateRecord}
+          onClose={closePopover}
+        />
+      )}
+      {highlightSelection && paper?.record && !interaction && (
+        <HighlightToolbar
+          key={`${paper.record.id}:${highlightSelection.text}`}
+          selection={highlightSelection}
+          paper={paper.record}
+          onSaved={updateRecord}
+          onClose={() => setHighlightSelection(null)}
         />
       )}
       <input

@@ -14,7 +14,7 @@ export function PaperPopover({
   onSource,
   onContinue,
 }: {
-  interaction: PaperInteraction
+  interaction: Exclude<PaperInteraction, { kind: 'highlight' }>
   paper: PaperRecord
   index: PaperIndex | null
   onClose: () => void

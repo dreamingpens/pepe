@@ -18,6 +18,7 @@ import { randomUUID, createHash } from 'node:crypto'
 import { PdfPool } from './pdf-pool.mjs'
 import { fetchPublic, paperUrl, validatePdf } from './network.mjs'
 import { enrichIndex, CITATION_INDEX_VERSION } from './citations.mjs'
+import { checkedColor, manualHighlight } from './annotations.mjs'
 
 async function jsonFile(path, fallback) {
   try {
@@ -85,6 +86,11 @@ export class Library extends EventEmitter {
     const { path, signature, ...visible } = paper
     return {
       ...visible,
+      documentVersion: paper.documentVersion || signature,
+      highlights: (paper.highlights || []).map(({ signature: version, ...highlight }) => ({
+        ...highlight,
+        stale: version !== (paper.documentVersion || signature),
+      })),
       filename: basename(path),
       folder: paper.saved ? dirname(relative(this.data.root, path)).replace(/^\.$/, '') : '',
       url: `pepe://paper/${paper.id}`,
@@ -97,6 +103,64 @@ export class Library extends EventEmitter {
       papers: this.data.papers.map((p) => this.publicRecord(p)),
       settings: this.data.settings,
     }
+  }
+  async review(id, input) {
+    const paper = this.record(id)
+    if (
+      input.rating !== undefined &&
+      (!Number.isInteger(input.rating) || input.rating < 0 || input.rating > 5)
+    )
+      throw new Error('Choose a rating between 0 and 5 stars.')
+    if (
+      input.review !== undefined &&
+      (typeof input.review !== 'string' || input.review.length > 1000)
+    )
+      throw new Error('Keep your review under 1,000 characters.')
+    if (input.rating !== undefined) paper.rating = input.rating
+    if (input.review !== undefined) paper.review = input.review.trim()
+    this.changed()
+    await this.writeQueue
+    return this.publicRecord(paper)
+  }
+  async addHighlight(id, input) {
+    const index = await this.index(id)
+    const paper = this.record(id)
+    const version = paper.documentVersion || paper.signature
+    if (input.documentVersion !== version)
+      throw new Error('The PDF changed. Reopen it before highlighting.')
+    if ((paper.highlights?.length || 0) >= 1000)
+      throw new Error('This paper already has 1,000 highlights.')
+    const highlight = { ...manualHighlight(input, index.pages.length), signature: version }
+    paper.highlights ||= []
+    paper.highlights.push(highlight)
+    this.changed()
+    await this.writeQueue
+    return this.publicRecord(paper)
+  }
+  async editHighlight(id, highlightId, color) {
+    const paper = this.record(id)
+    const highlight = paper.highlights?.find((item) => item.id === highlightId)
+    if (!highlight) throw new Error('Highlight not found.')
+    highlight.color = checkedColor(color)
+    this.changed()
+    await this.writeQueue
+    return this.publicRecord(paper)
+  }
+  async removeHighlight(id, highlightId) {
+    const paper = this.record(id)
+    paper.highlights = (paper.highlights || []).filter((item) => item.id !== highlightId)
+    this.changed()
+    await this.writeQueue
+    return this.publicRecord(paper)
+  }
+  async highlightVisibility(id, color, visible) {
+    const paper = this.record(id)
+    checkedColor(color)
+    if (typeof visible !== 'boolean') throw new Error('Choose whether to show this color.')
+    paper.highlightVisibility = { ...paper.highlightVisibility, [color]: visible }
+    this.changed()
+    await this.writeQueue
+    return this.publicRecord(paper)
   }
   async folders() {
     const results = ['']
@@ -311,6 +375,8 @@ export class Library extends EventEmitter {
   async invalidate(paper) {
     await this.indexing.get(paper.id)?.catch(() => {})
     paper.summary = {}
+    delete paper.documentVersion
+    delete paper.aiHighlights
     await unlink(join(this.dataDir, 'indexes', paper.id + '.json')).catch((error) => {
       if (error.code !== 'ENOENT') throw error
     })
@@ -346,6 +412,7 @@ export class Library extends EventEmitter {
     paper.path = target
     paper.saved = true
     const info = await stat(target)
+    paper.documentVersion ||= paper.signature
     paper.signature = `${info.size}:${info.mtimeMs}`
     this.changed()
     this.emit('saved', id)

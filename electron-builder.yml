@@ -1,0 +1,32 @@
+appId: com.pepe.reader
+productName: Pepe
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - electron/**/*
+  - package.json
+asar: true
+npmRebuild: false
+electronDist: node_modules/electron/dist
+artifactName: ${productName}-${version}-${arch}.${ext}
+mac:
+  category: public.app-category.productivity
+  icon: build/icon.icns
+  target:
+    - target: dmg
+      arch: arm64
+  identity: '-'
+  hardenedRuntime: false
+  notarize: false
+dmg:
+  title: Pepe ${version}
+  contents:
+    - x: 130
+      y: 200
+      type: file
+    - x: 410
+      y: 200
+      type: link
+      path: /Applications

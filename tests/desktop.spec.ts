@@ -48,6 +48,55 @@ test('the built desktop app opens offline and handles native shortcuts', async (
     await pressNativeToggle()
     await expect(page.getByRole('complementary')).toHaveCount(0)
     await expect(page.getByRole('main')).toBeFocused()
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(720, 700))
+    const paper = page.locator('[data-page-number="1"]')
+    await expect.poll(async () => (await paper.boundingBox())!.width).toBeLessThan(720)
+    const initialWidth = (await paper.boundingBox())!.width
+    const nativeZoom = (keyCode: string) =>
+      app.evaluate(({ BrowserWindow }, keyCode) => {
+        const window = BrowserWindow.getAllWindows()[0]
+        const modifiers: ('meta' | 'control')[] = [
+          process.platform === 'darwin' ? 'meta' : 'control',
+        ]
+        window.webContents.sendInputEvent({ type: 'keyDown', keyCode, modifiers })
+        window.webContents.sendInputEvent({ type: 'keyUp', keyCode, modifiers })
+      }, keyCode)
+    await nativeZoom('-')
+    await expect
+      .poll(async () => (await paper.boundingBox())!.width)
+      .toBeCloseTo(initialWidth * 0.9, 0)
+    await nativeZoom('=')
+    await expect.poll(async () => (await paper.boundingBox())!.width).toBeCloseTo(initialWidth, 0)
+    await nativeZoom('=')
+    await expect
+      .poll(async () => (await paper.boundingBox())!.width)
+      .toBeCloseTo(initialWidth * 1.1, 0)
+    await nativeZoom('0')
+    await expect.poll(async () => (await paper.boundingBox())!.width).toBeCloseTo(initialWidth, 0)
+    const nativeFocus = () =>
+      app.evaluate(({ BrowserWindow }) => {
+        const window = BrowserWindow.getAllWindows()[0]
+        const modifiers: ('meta' | 'control' | 'shift')[] = [
+          process.platform === 'darwin' ? 'meta' : 'control',
+          'shift',
+        ]
+        window.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'F', modifiers })
+        window.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'F', modifiers })
+      })
+    await nativeFocus()
+    const band = page.locator('.focus-band')
+    await expect(band).toHaveAttribute('data-focus-line', 'p1-l26')
+    await pressNativeToggle()
+    await expect(page.locator('.selected-passage blockquote')).toHaveText(
+      (await band.getAttribute('data-focus-text'))!,
+    )
+    await pressNativeToggle()
+    await expect(page.getByRole('complementary')).toHaveCount(0)
+    await expect(page.getByRole('main')).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(band).toHaveAttribute('data-focus-line', 'p1-l27')
+    await nativeFocus()
+    await expect(band).toHaveCount(0)
     const fileChooser = page.waitForEvent('filechooser')
     await page.keyboard.press(`${modifier}+o`)
     await (await fileChooser).setFiles(resolve('public/attention-is-all-you-need.pdf'))

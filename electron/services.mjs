@@ -40,6 +40,17 @@ export async function createServices({ dataDir, root, sample, publish, dialog, s
       return resolver.resolve(reference, { refresh: data.refresh === true })
     },
     'paper/summary': (data) => research.summarize(data.id, data.format, data.force === true),
+    'paper/review': (data) => library.review(data.id, data),
+    'paper/highlight/add': (data) => library.addHighlight(data.id, data),
+    'paper/highlight/edit': (data) => library.editHighlight(data.id, data.highlightId, data.color),
+    'paper/highlight/remove': (data) => library.removeHighlight(data.id, data.highlightId),
+    'paper/highlight/visibility': (data) =>
+      library.highlightVisibility(data.id, data.color, data.visible),
+    'paper/highlight/ai': (data) =>
+      research.highlight(data.id, {
+        ...data.options,
+        color: data.color || data.options?.color || 'blue',
+      }),
     'settings/save': (data) => {
       const settings = library.settings(data)
       if (settings.autoSummary) research.resumeSummaries()

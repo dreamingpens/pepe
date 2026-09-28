@@ -19,6 +19,10 @@ export function SidePanel({
   clearError,
   width,
   setWidth,
+  zoom,
+  setZoom,
+  focusMode,
+  toggleFocus,
   tone,
   setTone,
   chat,
@@ -40,6 +44,10 @@ export function SidePanel({
   clearError: () => void
   width: number
   setWidth: (width: number) => void
+  zoom: number
+  setZoom: (zoom: number) => void
+  focusMode: boolean
+  toggleFocus: () => void
   tone: Tone
   setTone: (tone: Tone) => void
   chat: ReactNode
@@ -148,6 +156,28 @@ export function SidePanel({
                   : 'Open a paper and settle in.'}
               </p>
             </div>
+            {paper && (
+              <section className="focus-mode-control" aria-label="Reading focus">
+                <button
+                  role="switch"
+                  aria-checked={focusMode}
+                  aria-label="Focus mode"
+                  onClick={toggleFocus}
+                >
+                  <span>Focus mode</span>
+                  <span className="focus-switch-track">
+                    <span />
+                  </span>
+                </button>
+                <p>
+                  Keep one body-text line clear. Click a line or use ↑ / ↓ to move. {commandKey}L
+                  asks about the focused text.
+                </p>
+                <span className="focus-mode-shortcut">
+                  <kbd>{commandKey}⇧F</kbd> to toggle · skips figures, equations, and footnotes
+                </span>
+              </section>
+            )}
             {summary}
             <button className="open-button" onClick={openFile} disabled={loading}>
               <Icon name="open" />
@@ -217,17 +247,27 @@ export function SidePanel({
                 <div className="size-buttons">
                   <button
                     className="icon-button"
-                    disabled={width <= 480}
-                    onClick={() => setWidth(Math.max(480, width - 80))}
+                    disabled={zoom <= 0.5}
+                    onClick={() => setZoom(zoom - 0.1)}
                     aria-label="Smaller paper"
+                    title={`${commandKey}−`}
                   >
                     <Icon name="minus" size={15} />
                   </button>
                   <button
+                    className="zoom-reset"
+                    onClick={() => setZoom(1)}
+                    aria-label="Reset paper zoom"
+                    title={`${commandKey}0 · Reset zoom`}
+                  >
+                    {Math.round(zoom * 100)}%
+                  </button>
+                  <button
                     className="icon-button"
-                    disabled={width >= 1600}
-                    onClick={() => setWidth(Math.min(1600, width + 80))}
+                    disabled={zoom >= 3}
+                    onClick={() => setZoom(zoom + 0.1)}
                     aria-label="Larger paper"
+                    title={`${commandKey}+`}
                   >
                     <Icon name="plus" size={15} />
                   </button>
@@ -241,7 +281,7 @@ export function SidePanel({
                 ].map((item) => (
                   <button
                     key={item.label}
-                    aria-pressed={width === item.width}
+                    aria-pressed={width === item.width && zoom === 1}
                     onClick={() => setWidth(item.width)}
                   >
                     {item.label}
@@ -314,6 +354,18 @@ export function SidePanel({
                   <dt>Reading controls</dt>
                   <dd>
                     <kbd>{commandKey}⇧L</kbd>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Focus mode</dt>
+                  <dd>
+                    <kbd>{commandKey}⇧F</kbd>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Move reading focus</dt>
+                  <dd>
+                    <kbd>↑ / ↓</kbd>
                   </dd>
                 </div>
                 <div>

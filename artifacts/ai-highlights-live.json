@@ -1,0 +1,396 @@
+{
+  "date": "2026-09-24T17:28:49.875Z",
+  "paper": "LeJEPA: Provable and Scalable Self-Supervised Learning Without the Heuristics",
+  "ms": 51786,
+  "status": {
+    "status": "ready",
+    "generatedAt": 1790270929874,
+    "model": "gpt-6-astra",
+    "count": 8,
+    "coverage": "26 of 50 pages"
+  },
+  "highlights": [
+    {
+      "id": "8b2650d4-9852-4b7c-9c48-eb69b7738453",
+      "origin": "ai",
+      "color": "blue",
+      "text": "On the other hand, the design of the “anti-collapse” crite- rion is much closer to a game of Whac-A-Mole. Today’s designs rely on many different under-specified safeguards which are carefully combined in the hope that degener- ate shortcut solutions are avoided during training.",
+      "reason": "States the central problem: preventing collapse currently depends on fragile combinations of safeguards.",
+      "parts": [
+        {
+          "page": 4,
+          "line": "p4-l39",
+          "rects": [
+            {
+              "x": 0.07647058823529411,
+              "y": 0.7542050505050506,
+              "width": 0.4115995446823532,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.07647058823529411,
+              "y": 0.770054797979798,
+              "width": 0.4088817083333335,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.07647058823529411,
+              "y": 0.7859045454545455,
+              "width": 0.4088800804575164,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.0757859477124183,
+              "y": 0.801754292929293,
+              "width": 0.41228559666666686,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.07647058823529411,
+              "y": 0.8176040404040404,
+              "width": 0.37236869038154774,
+              "height": 0.012579040404040405
+            }
+          ]
+        }
+      ],
+      "createdAt": 1790270929871,
+      "stale": false
+    },
+    {
+      "id": "d41f5634-8211-4ef2-8936-ad58910fb6c4",
+      "origin": "ai",
+      "color": "blue",
+      "text": "These theoretical and empirical results establish our design principle for LeJEPA: embeddings 𝑓 𝜽 ( 𝒙 ) should follow an isotropic Gaussian distribution to minimize worst-case risk across downstream tasks encountered post-training . Section 4 introduces a novel regularizer to achieve this distribution.",
+      "reason": "Captures the authors’ central theoretical claim and its role in motivating the method.",
+      "parts": [
+        {
+          "page": 6,
+          "line": "p6-l79",
+          "rects": [
+            {
+              "x": 0.5341862745098039,
+              "y": 0.2599386363636363,
+              "width": 0.38967049466666664,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.5146503267973856,
+              "y": 0.2757883838383838,
+              "width": 0.4088832816405229,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.5146503267973856,
+              "y": 0.2916381313131314,
+              "width": 0.4088867221908501,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.5146503267973856,
+              "y": 0.30748787878787887,
+              "width": 0.40887467590980364,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.5146503267973856,
+              "y": 0.3233363636363636,
+              "width": 0.4115659453254904,
+              "height": 0.012579040404040405
+            }
+          ]
+        }
+      ],
+      "createdAt": 1790270929871,
+      "stale": false
+    },
+    {
+      "id": "f8c86454-95d2-47b2-8a33-1af3ffe61b9b",
+      "origin": "ai",
+      "color": "blue",
+      "text": "However, using a finite number of moments creates the following non-identifiability issue which well-known in statistics and often used as a motivation to use all moments [Lehmann and Romano, 2005].",
+      "reason": "Identifies why matching a few moments cannot fully specify the desired embedding distribution.",
+      "parts": [
+        {
+          "page": 8,
+          "line": "p8-l109",
+          "rects": [
+            {
+              "x": 0.4285715432287583,
+              "y": 0.8044196969696971,
+              "width": 0.05881938574509806,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.07647058823529411,
+              "y": 0.8202694444444445,
+              "width": 0.4088817083333334,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.07647058823529411,
+              "y": 0.8361191919191919,
+              "width": 0.40888008045751634,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.07647058823529411,
+              "y": 0.8519689393939395,
+              "width": 0.40887417126830045,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.07647058823529411,
+              "y": 0.8678186868686869,
+              "width": 0.14204844379084972,
+              "height": 0.012579040404040405
+            }
+          ]
+        }
+      ],
+      "createdAt": 1790270929872,
+      "stale": false
+    },
+    {
+      "id": "498fd120-7f0c-49c4-8998-6bfed032163b",
+      "origin": "ai",
+      "color": "blue",
+      "text": "Our second argument leverages the iterative nature of DN training. Although we may use only | A | to be a few hundreds, the cumulative number of sampled directions grows linearly with training time. This resampling effect (illustrated in Figure 7, bottom) enables rapid convergence.",
+      "reason": "Explains how resampling projections during training improves directional coverage without a large fixed projection set.",
+      "parts": [
+        {
+          "page": 11,
+          "line": "p11-l45",
+          "rects": [
+            {
+              "x": 0.07647058823529411,
+              "y": 0.5481343434343434,
+              "width": 0.40888170833333326,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.07647058823529411,
+              "y": 0.5639840909090909,
+              "width": 0.40955963503921566,
+              "height": 0.013245833333333333
+            },
+            {
+              "x": 0.07647058823529411,
+              "y": 0.5798338383838383,
+              "width": 0.4088741712683008,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.07647058823529411,
+              "y": 0.5956835858585858,
+              "width": 0.408879168847059,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.0759330065359477,
+              "y": 0.6115333333333334,
+              "width": 0.4122621552549021,
+              "height": 0.012579040404040405
+            }
+          ]
+        }
+      ],
+      "createdAt": 1790270929873,
+      "stale": false
+    },
+    {
+      "id": "14f5a716-36e0-4fe1-83d7-2f50fc0c26aa",
+      "origin": "ai",
+      "color": "blue",
+      "text": "Hence, the gradients we obtain from using (Epps–Pulley) are biased by an explicit 𝒪( 1 / 𝑁 ) term. We found this bias to be minimal and not a concern even for minibatches as small as 16. Unbiased alternatives include using U- statistic debiasing of | 𝜙 𝜃 | 2 or sample splitting, which we do not explore in this study.",
+      "reason": "Acknowledges finite-minibatch gradient bias and distinguishes the authors’ empirical assessment from unexplored unbiased alternatives.",
+      "parts": [
+        {
+          "page": 12,
+          "line": "p12-l28",
+          "rects": [
+            {
+              "x": 0.09600490196078432,
+              "y": 0.318510606060606,
+              "width": 0.3947788745098039,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.07647058823529411,
+              "y": 0.3343603535353535,
+              "width": 0.40887210007483676,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.07647058823529411,
+              "y": 0.350210101010101,
+              "width": 0.4088817083333335,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.07647058823529411,
+              "y": 0.36605984848484846,
+              "width": 0.4116048190000002,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.07647058823529411,
+              "y": 0.38190959595959595,
+              "width": 0.4088821751568628,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.07647058823529411,
+              "y": 0.39775934343434344,
+              "width": 0.2080233947311089,
+              "height": 0.012579040404040405
+            }
+          ]
+        }
+      ],
+      "createdAt": 1790270929873,
+      "stale": false
+    },
+    {
+      "id": "903218d0-4a99-4b46-ad62-bc204d2f32f1",
+      "origin": "ai",
+      "color": "blue",
+      "text": "To validate this claim, we pretrain approximately 50 architectures from 8 different families on ImageNet-10, selecting all models in the timm library with fewer than 20M parameters. All models are able to learn high-quality representations reaching between 91.5% to 95% top 1 accuracy with frozen backbone linear prob- ing.",
+      "reason": "Provides quantitative evidence of architectural robustness while retaining the dataset and model-size scope.",
+      "parts": [
+        {
+          "page": 14,
+          "line": "p14-l61",
+          "rects": [
+            {
+              "x": 0.21533607408435074,
+              "y": 0.4866406565656566,
+              "width": 0.27001622248427676,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.07647058823529411,
+              "y": 0.502490404040404,
+              "width": 0.40888170833333354,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.07647058823529411,
+              "y": 0.5183401515151514,
+              "width": 0.4095132590352943,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.0757859477124183,
+              "y": 0.534189898989899,
+              "width": 0.4095624860000002,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.07647058823529411,
+              "y": 0.5500396464646464,
+              "width": 0.41025205419607863,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.07647058823529411,
+              "y": 0.565889393939394,
+              "width": 0.4115993981735294,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.07647058823529411,
+              "y": 0.5817391414141414,
+              "width": 0.029735999100178264,
+              "height": 0.012579040404040405
+            }
+          ]
+        }
+      ],
+      "createdAt": 1790270929874,
+      "stale": false
+    },
+    {
+      "id": "7f98f5a9-1e14-4dcf-bfd3-7c144c4f2a02",
+      "origin": "ai",
+      "color": "blue",
+      "text": "By setting 𝛼 ≈ 0 . 4, LeJEPA’s training loss is able to achieve nearly 99% correlation with downstream performance across multiple datasets and models.",
+      "reason": "Highlights the reported empirical basis for using training loss in label-free model selection, including the scaling adjustment.",
+      "parts": [
+        {
+          "page": 15,
+          "line": "p15-l100",
+          "rects": [
+            {
+              "x": 0.5146503267973856,
+              "y": 0.5912896464646464,
+              "width": 0.40888459739869276,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.5146503267973856,
+              "y": 0.607139393939394,
+              "width": 0.40888170833333354,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.5146503267973856,
+              "y": 0.6229891414141414,
+              "width": 0.29439483000000005,
+              "height": 0.012579040404040405
+            }
+          ]
+        }
+      ],
+      "createdAt": 1790270929874,
+      "stale": false
+    },
+    {
+      "id": "dca7ff89-ee10-4795-ad18-71d052d6122e",
+      "origin": "ai",
+      "color": "blue",
+      "text": "While a teacher-student configuration does pro- vide a small performance boost for ViT models—consistent with observations in supervised learning via Stochastic Weight Averaging [Izmailov et al., 2019]—it is not neces- sary to prevent collapse.",
+      "reason": "Adds an important qualification: removing teacher–student machinery does not mean it can never improve performance.",
+      "parts": [
+        {
+          "page": 14,
+          "line": "p14-l85",
+          "rects": [
+            {
+              "x": 0.14219651736379554,
+              "y": 0.867034595959596,
+              "width": 0.34587211791071437,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.07601470588235294,
+              "y": 0.8828843434343435,
+              "width": 0.4093267695816995,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.0757859477124183,
+              "y": 0.898734090909091,
+              "width": 0.409562486,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.5138366013071896,
+              "y": 0.4073931818181818,
+              "width": 0.41241221284771246,
+              "height": 0.012579040404040405
+            },
+            {
+              "x": 0.5146503267973856,
+              "y": 0.4232429292929293,
+              "width": 0.18585749740374347,
+              "height": 0.012579040404040405
+            }
+          ]
+        }
+      ],
+      "createdAt": 1790270929874,
+      "stale": false
+    }
+  ]
+}

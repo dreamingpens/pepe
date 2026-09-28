@@ -10,6 +10,101 @@ async function start(page: Page) {
   await expect(page.locator('.textLayer').first().locator('span').first()).toBeAttached()
 }
 
+async function clickPaperPoint(page: Page, number: number, x: number, y: number) {
+  const sheet = page.locator(`[data-page-number="${number}"]`)
+  await sheet.evaluate((sheet, y) => {
+    const reader = sheet.closest('.reader')!
+    const box = sheet.getBoundingClientRect(),
+      view = reader.getBoundingClientRect()
+    reader.scrollTop += box.top + box.height * y - view.top - view.height / 2
+  }, y)
+  const box = (await sheet.boundingBox())!
+  await page.mouse.click(box.x + box.width * x, box.y + box.height * y)
+}
+
+test('focus mode moves by body-text line, skips non-prose, and supplies the focused passage to chat', async ({
+  page,
+}) => {
+  await start(page)
+  await page.getByRole('button', { name: 'Open reading controls' }).click()
+  await page.getByRole('switch', { name: 'Focus mode' }).click()
+  const band = page.locator('.focus-band')
+  await expect(band).toHaveAttribute('data-focus-line', 'p1-l26')
+  await expect(page.getByRole('main')).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(band).toHaveAttribute('data-focus-line', 'p1-l27')
+  await page.keyboard.press('ArrowUp')
+  await expect(band).toHaveAttribute('data-focus-line', 'p1-l26')
+  const sheet = page.locator('[data-page-number="1"]')
+  expect((await band.boundingBox())!.width).toBeCloseTo((await sheet.boundingBox())!.width, 0)
+  await clickPaperPoint(page, 1, 0.4, 0.724)
+  await expect(band).toHaveAttribute('data-focus-line', 'p1-l42')
+  await page.keyboard.press('ArrowDown')
+  await expect(band).toHaveAttribute('data-focus-line', 'p1-l43')
+  await page.keyboard.press('ArrowDown')
+  await expect(band).toHaveAttribute('data-focus-page', '2')
+  await page.keyboard.press('ArrowUp')
+  await expect(band).toHaveAttribute('data-focus-line', 'p1-l43')
+
+  await page.keyboard.press(`${modifier}+Shift+l`)
+  await page.getByRole('spinbutton', { name: 'Page number' }).fill('4')
+  await page.getByRole('button', { name: 'Go', exact: true }).click()
+  await page.keyboard.press('Escape')
+  await expect(band).toHaveAttribute('data-focus-line', 'p4-l6')
+  await clickPaperPoint(page, 4, 0.5, 0.35) // Figure caption is not a focus target.
+  await expect(band).toHaveAttribute('data-focus-line', 'p4-l6')
+  await clickPaperPoint(page, 4, 0.3, 0.52)
+  await expect(band).toHaveAttribute('data-focus-line', 'p4-l14')
+  await clickPaperPoint(page, 4, 0.5, 0.562) // Displayed formula is not a focus target.
+  await expect(band).toHaveAttribute('data-focus-line', 'p4-l14')
+  await page.keyboard.press('ArrowDown')
+  await expect(band).toHaveAttribute('data-focus-line', 'p4-l21')
+  const focused = await band.getAttribute('data-focus-text')
+  await page.keyboard.press(`${modifier}+l`)
+  await expect(page.locator('.selected-passage blockquote')).toHaveText(focused!)
+  const ask = page.getByRole('textbox', { name: 'Ask about this paper' })
+  await ask.fill('Explain this line.')
+  await ask.press('ArrowDown')
+  await expect(band).toHaveAttribute('data-focus-line', 'p4-l21')
+  await page.keyboard.press(`${modifier}+l`)
+  await expect(page.getByRole('main')).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(band).toHaveAttribute('data-focus-line', 'p4-l22')
+  await page.keyboard.press(`${modifier}+l`)
+  await expect(page.locator('.selected-passage blockquote')).toHaveText(
+    (await band.getAttribute('data-focus-text'))!,
+  )
+  await expect(ask).toHaveValue('Explain this line.')
+  await page.keyboard.press('Escape')
+  await page.screenshot({ path: 'artifacts/focus-mode.png' })
+  await page.getByRole('button', { name: 'Turn off focus mode' }).click()
+  await expect(page.locator('.reading-focus-mask')).toHaveCount(0)
+})
+
+test('focus mode persists, tracks zoom in narrow windows, and can be toggled by shortcut', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 720, height: 740 })
+  await start(page)
+  await page.keyboard.press(`${modifier}+Shift+f`)
+  const band = page.locator('.focus-band')
+  await expect(band).toHaveAttribute('data-focus-line', 'p1-l26')
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown')
+  await expect(band).toHaveAttribute('data-focus-line', 'p1-l31')
+  await page.keyboard.press(`${modifier}+=`)
+  await page.keyboard.press(`${modifier}+=`)
+  await expect(band).toHaveAttribute('data-focus-line', 'p1-l31')
+  await expect(band).toBeInViewport()
+  await page.reload()
+  await expect(band).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Turn off focus mode' })).toBeVisible()
+  await page.keyboard.press(`${modifier}+Shift+f`)
+  await expect(band).toHaveCount(0)
+  await page.reload()
+  await expect(page.locator('.pdf-page canvas').first()).toBeVisible()
+  await expect(page.locator('.reading-focus-mask')).toHaveCount(0)
+})
+
 test('reading mode exposes only the paper tab, including on hover', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
@@ -129,6 +224,40 @@ test('small windows keep controls usable and preferences persist', async ({ page
   await page.keyboard.press(`${modifier}+l`)
   await expect(page.getByRole('textbox', { name: 'Ask about this paper' })).toBeInViewport()
   await page.screenshot({ path: 'artifacts/compact-window.png', animations: 'disabled' })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  )
+})
+
+test('half-screen paper zoom responds to the first shortcut and keeps both edges reachable', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 720, height: 740 })
+  await start(page)
+  const paper = page.locator('[data-page-number="1"]')
+  const initial = (await paper.boundingBox())!.width
+  await page.keyboard.press(`${modifier}+-`)
+  await expect.poll(async () => (await paper.boundingBox())!.width).toBeCloseTo(initial * 0.9, 0)
+  await page.keyboard.press(`${modifier}+=`)
+  await expect.poll(async () => (await paper.boundingBox())!.width).toBeCloseTo(initial, 0)
+  for (let i = 0; i < 4; i++) await page.keyboard.press(`${modifier}+=`)
+  await expect.poll(async () => (await paper.boundingBox())!.width).toBeCloseTo(initial * 1.4, 0)
+  const reader = page.getByRole('main')
+  expect(await reader.evaluate((root) => root.scrollWidth > root.clientWidth)).toBe(true)
+  await reader.evaluate((root) => {
+    root.scrollLeft = 0
+  })
+  expect((await paper.boundingBox())!.x).toBeGreaterThanOrEqual(0)
+  await reader.evaluate((root) => {
+    root.scrollLeft = root.scrollWidth
+  })
+  const right = (await paper.boundingBox())!
+  expect(right.x + right.width).toBeLessThanOrEqual(720)
+  await page.reload()
+  await expect(paper.locator('canvas')).toBeVisible()
+  await expect.poll(async () => (await paper.boundingBox())!.width).toBeCloseTo(initial * 1.4, 0)
+  await page.keyboard.press(`${modifier}+0`)
+  await expect.poll(async () => (await paper.boundingBox())!.width).toBeCloseTo(initial, 0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   )

@@ -1,0 +1,13 @@
+{
+  "paper": "LeJEPA: Provable and Scalable Self-Supervised Learning Without the Heuristics",
+  "date": "2026-09-28T14:35:51.154Z",
+  "columnTransition": {
+    "from": "p2-l54",
+    "to": "p2-l55"
+  },
+  "focusedText": "(Section 3). While (i) follows standard practice [Balestriero",
+  "fullPageBand": true,
+  "modelRequestContainsFocusedText": true,
+  "chatValidation": "Local protocol fixture; no live AI call",
+  "passed": true
+}

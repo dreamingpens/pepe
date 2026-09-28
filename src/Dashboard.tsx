@@ -5,6 +5,7 @@ import { Answer } from './Answer'
 import { SettingsPanel } from './SettingsPanel'
 import { FolderTree, folderName, managedFolder, parentFolder } from './FolderTree'
 import { useSummarySize } from './SummaryResize'
+import { PaperReview } from './PaperReview'
 import type { LibraryState, PaperRecord, SearchResult, Settings, Source } from './types'
 
 export function Dashboard({
@@ -14,6 +15,7 @@ export function Dashboard({
   onFile,
   onSample,
   onRefresh,
+  onUpdate,
   onSettings,
   onSource,
 }: {
@@ -23,6 +25,7 @@ export function Dashboard({
   onFile: () => void
   onSample: () => void
   onRefresh: () => void
+  onUpdate: (paper: PaperRecord) => void
   onSettings: (settings: Settings) => void
   onSource: (paper: PaperRecord, source: Source) => void
 }) {
@@ -39,6 +42,16 @@ export function Dashboard({
     [folderParent, setFolderParent] = useState('')
   const [historyOpen, setHistoryOpen] = useState(false)
   const summarySize = useSummarySize()
+  const savedPapers = library.papers.filter((paper) => paper.saved)
+  const folderCounts = new Map<string, number>()
+  for (const paper of savedPapers) {
+    let path = paper.folder
+    folderCounts.set(path, (folderCounts.get(path) || 0) + 1)
+    while (path.includes('/')) {
+      path = parentFolder(path)
+      folderCounts.set(path, (folderCounts.get(path) || 0) + 1)
+    }
+  }
   const papers = library.papers
     .filter(
       (p) =>
@@ -170,14 +183,15 @@ export function Dashboard({
             </button>
           </div>
           <button className={folder === null ? 'active' : ''} onClick={() => setFolder(null)}>
-            All papers<span>{library.papers.filter((p) => p.saved).length}</span>
+            All papers<span className="folder-count">{savedPapers.length}</span>
           </button>
           <button className={folder === '' ? 'active' : ''} onClick={() => setFolder('')}>
-            Unfiled
+            Unfiled<span className="folder-count">{folderCounts.get('') || 0}</span>
           </button>
           <FolderTree
             key={library.root}
             folders={library.folders}
+            counts={folderCounts}
             selected={folder}
             onSelect={setFolder}
           />
@@ -389,6 +403,7 @@ export function Dashboard({
                     .join(', ')}
                 </p>
               )}
+              <PaperReview key={current.id} paper={current} onUpdate={onUpdate} />
               <div className="summary-heading">
                 <h3>Quick summary</h3>
                 <select
