@@ -10,6 +10,8 @@ import {
   stat,
   utimes,
   rm,
+  rename,
+  access,
 } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -251,6 +253,96 @@ test('public download validation rejects local endpoints and non-PDF responses',
   await assert.rejects(checkedUrl('https://name:password@example.com/paper.pdf'), /HTTPS/)
   assert.throws(() => validatePdf(Buffer.from('<html>not a paper</html>')), /instead of a PDF/)
   assert.equal(paperUrl('https://arxiv.org/abs/1706.03762v5'), 'https://arxiv.org/pdf/1706.03762v5')
+})
+
+test('saved download aliases reuse the local paper without extra copies or moving folders', async (t) => {
+  const { library } = await libraryFixture(t)
+  const paper = await library.register(sample, {
+    sourceUrl: 'https://arxiv.org/pdf/2602.18882v2',
+    downloaded: true,
+  })
+  await library.save(paper.id, 'World models/Influential')
+  const originalPath = library.record(paper.id).path
+  for (const source of [
+    '2602.18882',
+    'arXiv:2602.18882',
+    'https://arxiv.org/abs/2602.18882v2',
+    'https://arxiv.org/pdf/2602.18882.pdf',
+  ]) {
+    assert.equal(library.paperForSource(source)?.id, paper.id)
+    const saved = await library.download({ url: source, save: true, folder: 'Elsewhere' })
+    assert.equal(saved.id, paper.id)
+    assert.equal(saved.folder, 'World models/Influential')
+    assert.equal(library.record(paper.id).path, originalPath)
+  }
+  assert.equal(library.paperForSource('2602.18882v1'), undefined)
+  assert.equal(library.paperForSource('2602.18883'), undefined)
+  assert.equal(library.data.papers.length, 1)
+  await assert.rejects(library.move(paper.id, 'citations'), /managed automatically/)
+  await assert.rejects(library.move(paper.id, './citations'), /managed automatically/)
+})
+
+test('moving a paper to Trash removes its library data, preserves other papers, and survives refresh', async (t) => {
+  const { library, base } = await libraryFixture(t)
+  const paper = await library.register(sample, { sourceUrl: 'https://arxiv.org/pdf/2602.18882v2' })
+  await library.save(paper.id, 'World models/Influential')
+  await library.index(paper.id)
+  await library.image(paper.id, 1)
+  const path = library.record(paper.id).path
+  library.data.chats.push(
+    { id: 'deleted-chat', paperId: paper.id },
+    { id: 'other-chat', paperId: 'other-paper' },
+  )
+  const otherPath = join(base, 'other.pdf')
+  await copyFile(sample, otherPath)
+  const other = await library.register(otherPath, { citedBy: [paper.id] })
+  const removed = []
+  library.on('removed', (id) => removed.push(id))
+  const trashPath = join(base, 'trashed.pdf')
+  await library.trash(paper.id, (source) => rename(source, trashPath))
+  await access(trashPath)
+  await assert.rejects(access(path), { code: 'ENOENT' })
+  await assert.rejects(access(join(base, 'data/indexes', paper.id + '.json')), { code: 'ENOENT' })
+  assert.ok(
+    !(await readdir(join(base, 'data/images'))).some((name) => name.startsWith(paper.id + '-')),
+  )
+  assert.deepEqual(removed, [paper.id])
+  assert.deepEqual(
+    library.data.chats.map((chat) => chat.id),
+    ['other-chat'],
+  )
+  assert.deepEqual(library.record(other.id).citedBy, [])
+  await library.scan()
+  assert.equal(library.paperForSource('2602.18882'), undefined)
+  assert.equal((await library.snapshot()).papers.length, 1)
+  const persisted = JSON.parse(await readFile(library.file, 'utf8'))
+  assert.ok(!persisted.papers.some((item) => item.id === paper.id))
+})
+
+test('failed Trash operations retain the file and metadata; temporary external files cannot be trashed', async (t) => {
+  const { library } = await libraryFixture(t)
+  const paper = await library.register(sample)
+  let calls = 0
+  const fail = async () => {
+    calls++
+    throw new Error('Trash is unavailable')
+  }
+  await assert.rejects(library.trash(paper.id, fail), /Only papers saved/)
+  assert.equal(calls, 0)
+  await library.save(paper.id)
+  const path = library.record(paper.id).path
+  await assert.rejects(library.trash(paper.id, fail), /Trash is unavailable/)
+  assert.equal(calls, 1)
+  await access(path)
+  assert.equal(library.record(paper.id).saved, true)
+  await assert.rejects(
+    library.trash(paper.id, async () => {
+      throw Object.assign(new Error('Trash helper missing'), { code: 'ENOENT' })
+    }),
+    /Trash helper missing/,
+  )
+  await access(path)
+  assert.equal(library.record(paper.id).saved, true)
 })
 
 test('Codex protocol streams, resumes, cancels, forks, summarizes, and persists source-backed conversations', async (t) => {

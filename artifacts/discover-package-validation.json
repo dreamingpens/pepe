@@ -1,0 +1,45 @@
+{
+  "generatedAt": "2026-09-29T06:34:44.629Z",
+  "executablePath": "/Users/jang-wonjun/workspace/pepe/release/mac-arm64/Pepe.app/Contents/MacOS/Pepe",
+  "checks": [
+    {
+      "query": "2602.18882",
+      "elapsedMs": 151,
+      "result": "SceneTok: A Compressed, Diffusable Token Space for 3D Scenes"
+    },
+    {
+      "query": "arXiv:2602.18882",
+      "elapsedMs": 75,
+      "result": "SceneTok: A Compressed, Diffusable Token Space for 3D Scenes"
+    },
+    {
+      "query": "https://arxiv.org/abs/2602.18882",
+      "elapsedMs": 63,
+      "result": "SceneTok: A Compressed, Diffusable Token Space for 3D Scenes"
+    },
+    {
+      "query": "SceneTok",
+      "elapsedMs": 2854,
+      "result": "SceneTok: A Compressed, Diffusable Token Space for 3D Scenes"
+    },
+    {
+      "savedDownloadRecognizedById": true,
+      "repeatDownloadDisabled": true
+    },
+    {
+      "openedPdf": true,
+      "title": "SceneTok: A Compressed, Diffusable Token Space for 3D Scenes",
+      "pages": 30,
+      "saved": true
+    },
+    {
+      "draggedToNestedFolder": true,
+      "ancestorCountUpdated": true
+    }
+  ],
+  "runtime": {
+    "packaged": true,
+    "version": "0.2.0"
+  },
+  "passed": true
+}

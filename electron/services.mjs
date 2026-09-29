@@ -4,12 +4,14 @@ import { Research } from './research.mjs'
 import { searchPapers } from './network.mjs'
 import { ReferenceResolver } from './reference-resolver.mjs'
 import { join } from 'node:path'
+import { createTrashItem } from './trash.mjs'
 
 export async function createServices({ dataDir, root, sample, publish, dialog, shell, getWindow }) {
   const library = await new Library(dataDir, root).init()
   const codex = new Codex(join(dataDir, 'codex-workspace'))
   const research = new Research(library, codex, publish)
   const resolver = new ReferenceResolver({ cacheFile: join(dataDir, 'reference-matches.json') })
+  const trashItem = createTrashItem({ shell })
   library.on('change', () => publish({ type: 'library' }))
   library.on('problem', (error) => publish({ type: 'problem', error }))
   const actions = {
@@ -31,8 +33,18 @@ export async function createServices({ dataDir, root, sample, publish, dialog, s
     'paper/index': (data) => library.index(data.id),
     'paper/save': (data) => library.save(data.id, data.folder),
     'paper/move': (data) => library.move(data.id, data.folder),
+    'paper/trash': (data) => library.trash(data.id, trashItem),
     'paper/download': (data) => library.download(data),
-    'paper/search': (data) => searchPapers(String(data.query || '')),
+    'paper/search': async (data) => {
+      const search = await searchPapers(String(data.query || ''))
+      return {
+        ...search,
+        results: search.results.map((result) => ({
+          ...result,
+          paperId: library.paperForSource(result.pdfUrl || result.url)?.id,
+        })),
+      }
+    },
     'paper/resolve': async (data) => {
       const index = await library.index(data.paperId)
       const reference = index.references.find((r) => r.id === data.referenceId)

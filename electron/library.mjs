@@ -16,7 +16,7 @@ import { constants } from 'node:fs'
 import { dirname, basename, resolve, join, relative, sep } from 'node:path'
 import { randomUUID, createHash } from 'node:crypto'
 import { PdfPool } from './pdf-pool.mjs'
-import { fetchPublic, paperUrl, validatePdf } from './network.mjs'
+import { exactArxivId, fetchPublic, paperUrl, validatePdf } from './network.mjs'
 import { enrichIndex, CITATION_INDEX_VERSION } from './citations.mjs'
 import { checkedColor, manualHighlight } from './annotations.mjs'
 
@@ -331,12 +331,33 @@ export class Library extends EventEmitter {
     await writeFile(path, image)
     return path
   }
+  paperForSource(input) {
+    if (!input) return undefined
+    const url = paperUrl(input)
+    const id = exactArxivId(url)
+    const matches = (paper) => {
+      if (!paper.sourceUrl) return false
+      const source = paperUrl(paper.sourceUrl)
+      if (source === url) return true
+      const storedId = exactArxivId(source)
+      return (
+        id &&
+        storedId &&
+        id.replace(/v\d+$/, '') === storedId.replace(/v\d+$/, '') &&
+        (!/v\d+$/.test(id) || !/v\d+$/.test(storedId))
+      )
+    }
+    return (
+      this.data.papers.find((paper) => paper.saved && matches(paper)) ||
+      this.data.papers.find(matches)
+    )
+  }
   async download({ url, title, folder = '', save = true, citedBy }) {
     if (typeof url !== 'string' || !url.trim())
       throw new Error('Enter a direct PDF URL or arXiv ID.')
     if (citedBy) this.record(citedBy)
     url = paperUrl(url)
-    let paper = this.data.papers.find((p) => p.sourceUrl === url)
+    let paper = this.paperForSource(url)
     if (!paper) {
       if (!this.downloads.has(url)) {
         const promise = (async () => {
@@ -359,7 +380,7 @@ export class Library extends EventEmitter {
       paper.citedBy.push(citedBy)
       this.changed()
     }
-    if (save) await this.save(paper.id, citedBy ? 'citations' : folder)
+    if (save && (!paper.saved || citedBy)) await this.save(paper.id, citedBy ? 'citations' : folder)
     return this.publicRecord(paper)
   }
   mutate(id, action) {
@@ -426,6 +447,9 @@ export class Library extends EventEmitter {
     if (!paper.saved) return this.savePaper(id, folder)
     if (paper.citedBy.length) throw new Error('Cited papers stay in the managed citations folder.')
     const directory = await this.safeFolder(folder)
+    const destination = relative(this.data.root, directory)
+    if (destination === 'citations' || destination.startsWith('citations' + sep))
+      throw new Error('The citations folder is managed automatically.')
     await mkdir(directory, { recursive: true })
     const target = join(directory, basename(paper.path))
     if (target === paper.path) return this.publicRecord(paper)
@@ -439,6 +463,45 @@ export class Library extends EventEmitter {
     paper.path = target
     this.changed()
     return this.publicRecord(paper)
+  }
+  trash(id, trashItem) {
+    return this.mutate(id, async () => {
+      const paper = this.record(id)
+      if (!paper.saved) throw new Error('Only papers saved in your library can be moved to Trash.')
+      const local = relative(this.data.root, paper.path)
+      if (
+        local.startsWith('..' + sep) ||
+        local === '..' ||
+        resolve(this.data.root, local) !== paper.path
+      )
+        throw new Error('This paper is outside your library.')
+      await this.safeFolder(dirname(local))
+      await this.indexing.get(id)?.catch(() => {})
+      let actual
+      try {
+        actual = await realpath(paper.path)
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error
+      }
+      if (actual) {
+        if (!actual.startsWith(this.data.root + sep))
+          throw new Error('This paper is outside your library.')
+        await trashItem(actual)
+      }
+      this.data.papers = this.data.papers.filter((item) => item.id !== id)
+      this.data.chats = this.data.chats.filter((chat) => chat.paperId !== id)
+      for (const item of this.data.papers)
+        item.citedBy = item.citedBy.filter((parent) => parent !== id)
+      this.emit('removed', id)
+      this.changed()
+      await this.writeQueue
+      await this.invalidate(paper).catch((error) =>
+        this.emit(
+          'problem',
+          `Paper moved to Trash, but its cache could not be cleared: ${error.message}`,
+        ),
+      )
+    })
   }
   async folder(operation, name, next) {
     if (!name || name === 'citations' || name.startsWith('citations/'))

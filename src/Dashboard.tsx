@@ -6,7 +6,15 @@ import { SettingsPanel } from './SettingsPanel'
 import { FolderTree, folderName, managedFolder, parentFolder } from './FolderTree'
 import { useSummarySize } from './SummaryResize'
 import { PaperReview } from './PaperReview'
-import type { LibraryState, PaperRecord, SearchResult, Settings, Source } from './types'
+import { usePaperDrag } from './usePaperDrag'
+import type {
+  LibraryState,
+  PaperRecord,
+  PaperSearch,
+  SearchResult,
+  Settings,
+  Source,
+} from './types'
 
 export function Dashboard({
   library,
@@ -24,7 +32,7 @@ export function Dashboard({
   onOpen: (paper: PaperRecord) => void
   onFile: () => void
   onSample: () => void
-  onRefresh: () => void
+  onRefresh: () => Promise<void>
   onUpdate: (paper: PaperRecord) => void
   onSettings: (settings: Settings) => void
   onSource: (paper: PaperRecord, source: Source) => void
@@ -34,6 +42,8 @@ export function Dashboard({
     [folder, setFolder] = useState<string | null>(null),
     [selected, setSelected] = useState('')
   const [results, setResults] = useState<SearchResult[]>([]),
+    [searchedQuery, setSearchedQuery] = useState<string | null>(null),
+    [searchNotice, setSearchNotice] = useState(''),
     [busy, setBusy] = useState(''),
     [problem, setProblem] = useState(''),
     [settingsOpen, setSettingsOpen] = useState(false)
@@ -70,24 +80,44 @@ export function Dashboard({
     setProblem('')
     try {
       await work()
-      onRefresh()
+      await onRefresh()
     } catch (error) {
       setProblem((error as Error).message)
     } finally {
       setBusy('')
     }
   }
-  const download = (result: SearchResult, save: boolean) =>
-    task(result.id, async () => {
+  const drag = usePaperDrag(library.papers, !!busy, (id, folder) =>
+    task('move', async () => {
+      await invoke('paper/move', { id, folder })
+      setSelected(id)
+    }),
+  )
+  const trash = (paper: PaperRecord) =>
+    task('trash', async () => {
+      await invoke('paper/trash', { id: paper.id })
+      setSelected((current) => (current === paper.id ? '' : current))
+    })
+  const download = (result: SearchResult, save: boolean) => {
+    const existing = library.papers.find((paper) => paper.id === result.paperId)
+    if (existing && (!save || existing.saved)) {
+      if (!save) onOpen(existing)
+      return
+    }
+    return task(result.id, async () => {
       const paper = await invoke<PaperRecord>('paper/download', {
         url: result.pdfUrl,
         title: result.title,
         save,
         folder: folder || '',
       })
+      setResults((items) =>
+        items.map((item) => (item.id === result.id ? { ...item, paperId: paper.id } : item)),
+      )
       if (!save) onOpen(paper)
       else setSelected(paper.id)
     })
+  }
   return (
     <main className="dashboard">
       <header className="dashboard-header">
@@ -128,6 +158,9 @@ export function Dashboard({
               onClick={() => {
                 setTab(item)
                 setQuery('')
+                setResults([])
+                setSearchedQuery(null)
+                setSearchNotice('')
                 setFolder(null)
               }}
             >
@@ -138,10 +171,15 @@ export function Dashboard({
         <form
           onSubmit={(event) => {
             event.preventDefault()
-            if (tab === 'search')
-              void task('search', async () =>
-                setResults(await invoke<SearchResult[]>('paper/search', { query })),
-              )
+            if (tab !== 'search' || busy || !query.trim()) return
+            setResults([])
+            setSearchNotice('')
+            setSearchedQuery(query.trim())
+            void task('search', async () => {
+              const response = await invoke<PaperSearch>('paper/search', { query })
+              setResults(response.results)
+              setSearchNotice(response.notice || '')
+            })
           }}
         >
           <input
@@ -153,7 +191,7 @@ export function Dashboard({
             onChange={(event) => setQuery(event.target.value)}
           />
           {tab === 'search' && (
-            <button className="secondary-button" disabled={!!busy} type="submit">
+            <button className="secondary-button" disabled={!!busy || !query.trim()} type="submit">
               Search
             </button>
           )}
@@ -185,7 +223,11 @@ export function Dashboard({
           <button className={folder === null ? 'active' : ''} onClick={() => setFolder(null)}>
             All papers<span className="folder-count">{savedPapers.length}</span>
           </button>
-          <button className={folder === '' ? 'active' : ''} onClick={() => setFolder('')}>
+          <button
+            className={folder === '' ? 'active' : ''}
+            onClick={() => setFolder('')}
+            {...drag.folderProps('')}
+          >
             Unfiled<span className="folder-count">{folderCounts.get('') || 0}</span>
           </button>
           <FolderTree
@@ -194,6 +236,7 @@ export function Dashboard({
             counts={folderCounts}
             selected={folder}
             onSelect={setFolder}
+            dropTarget={drag.folderProps}
           />
           {folder && !managedFolder(folder) && (
             <div className="folder-tools">
@@ -248,38 +291,65 @@ export function Dashboard({
           {tab === 'search' ? (
             <>
               {busy === 'search' && <p className="muted">Searching for papers…</p>}
-              {results.map((result) => (
-                <article className="search-paper" key={result.id}>
-                  <div className="result-meta">
-                    {result.source} · {result.year}
-                  </div>
-                  <h2>{result.title}</h2>
-                  <p className="paper-authors">{result.authors}</p>
-                  <p className="result-abstract">{result.abstract}</p>
-                  <div>
-                    <button
-                      className="secondary-button"
-                      disabled={!!busy || !result.pdfUrl}
-                      onClick={() => void download(result, false)}
-                    >
-                      Open
-                    </button>
-                    <button
-                      className="primary-button"
-                      disabled={!!busy || !result.pdfUrl}
-                      onClick={() => void download(result, true)}
-                    >
-                      {busy === result.id ? 'Downloading…' : 'Download'}
-                    </button>
-                    {!result.pdfUrl && <span className="muted">No direct PDF available</span>}
-                  </div>
-                </article>
-              ))}
-              {!results.length && !busy && (
+              {searchNotice && (
+                <p className="muted" role="status">
+                  {searchNotice}
+                </p>
+              )}
+              {results.map((result) => {
+                const existing = library.papers.find((paper) => paper.id === result.paperId)
+                return (
+                  <article className="search-paper" key={result.id}>
+                    <div className="result-meta">
+                      {result.source}
+                      {result.source === 'arXiv' ? `:${result.id}` : ''} · {result.year}
+                    </div>
+                    <h2>{result.title}</h2>
+                    <p className="paper-authors">{result.authors}</p>
+                    <p className="result-abstract">{result.abstract}</p>
+                    <div>
+                      <button
+                        className="secondary-button"
+                        disabled={!!busy || (!existing && !result.pdfUrl)}
+                        onClick={() => void download(result, false)}
+                      >
+                        Open
+                      </button>
+                      <button
+                        className={
+                          existing?.saved ? 'secondary-button downloaded-button' : 'primary-button'
+                        }
+                        disabled={!!busy || !!existing?.saved || !result.pdfUrl}
+                        title={existing?.saved ? 'Already saved in your library' : undefined}
+                        onClick={() => void download(result, true)}
+                      >
+                        {existing?.saved ? (
+                          <>
+                            <Icon name="check" size={14} />
+                            Downloaded
+                          </>
+                        ) : busy === result.id ? (
+                          'Downloading…'
+                        ) : (
+                          'Download'
+                        )}
+                      </button>
+                      {!existing && !result.pdfUrl && (
+                        <span className="muted">No direct PDF available</span>
+                      )}
+                    </div>
+                  </article>
+                )
+              })}
+              {!results.length && !busy && !problem && (
                 <div className="library-empty">
                   <Icon name="paper" size={27} />
-                  <h2>Follow your curiosity.</h2>
-                  <p>Search by title, author, or a few keywords.</p>
+                  <h2>{searchedQuery ? 'No papers found.' : 'Follow your curiosity.'}</h2>
+                  <p>
+                    {searchedQuery
+                      ? `No matches for “${searchedQuery}”. Check the title or arXiv ID and try again.`
+                      : 'Search by title, author, keywords, or arXiv ID.'}
+                  </p>
                 </div>
               )}
             </>
@@ -290,11 +360,18 @@ export function Dashboard({
                   key={paper.id}
                   className={`library-paper ${selected === paper.id ? 'selected' : ''}`}
                   tabIndex={0}
-                  onFocus={() => setSelected(paper.id)}
+                  {...drag.paperProps(paper)}
+                  onFocus={(event) => {
+                    if (
+                      event.target === event.currentTarget &&
+                      event.currentTarget.matches(':focus-visible')
+                    )
+                      setSelected(paper.id)
+                  }}
                   onClick={() => setSelected(paper.id)}
                   onDoubleClick={() => onOpen(paper)}
                   onKeyDown={(event) => {
-                    if (event.key === 'Enter') onOpen(paper)
+                    if (event.key === 'Enter' && event.target === event.currentTarget) onOpen(paper)
                   }}
                 >
                   <div className="paper-glyph">
@@ -315,16 +392,33 @@ export function Dashboard({
                         : ''}
                     </span>
                   </div>
-                  <button
-                    className="icon-button"
-                    aria-label={`Open ${paper.title}`}
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      onOpen(paper)
-                    }}
-                  >
-                    <Icon name="right" size={18} />
-                  </button>
+                  <div className="paper-row-actions">
+                    {paper.saved && (
+                      <button
+                        className="icon-button trash-button"
+                        aria-label={`Move ${paper.title} to Trash`}
+                        title="Move to Trash"
+                        disabled={!!busy}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          void trash(paper)
+                        }}
+                        onDoubleClick={(event) => event.stopPropagation()}
+                      >
+                        <Icon name="trash" size={16} />
+                      </button>
+                    )}
+                    <button
+                      className="icon-button"
+                      aria-label={`Open ${paper.title}`}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        onOpen(paper)
+                      }}
+                    >
+                      <Icon name="right" size={18} />
+                    </button>
+                  </div>
                 </article>
               ))}
               {!papers.length && (
@@ -370,6 +464,16 @@ export function Dashboard({
                     }
                   >
                     Save to library
+                  </button>
+                )}
+                {current.saved && (
+                  <button
+                    className="secondary-button trash-button"
+                    disabled={!!busy}
+                    onClick={() => void trash(current)}
+                  >
+                    <Icon name="trash" size={14} />
+                    Move to Trash
                   </button>
                 )}
               </div>

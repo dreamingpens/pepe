@@ -1438,6 +1438,29 @@ input::-webkit-outer-spin-button {
 .secondary-button:hover:not(:disabled) {
   background: var(--hover);
 }
+.downloaded-button:disabled {
+  opacity: 1;
+  color: var(--muted);
+  background: var(--hover);
+}
+.trash-button:hover:not(:disabled) {
+  color: #a14b3f;
+  background: #a14b3f0c;
+}
+.paper-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.library-paper[draggable='true'] {
+  cursor: grab;
+}
+.folder-list [data-drop-active='true'] {
+  background: #dfe9de;
+  color: var(--accent);
+  outline: 2px solid #849783;
+  outline-offset: -2px;
+}
 .muted {
   color: var(--muted);
   font-size: 12px;

@@ -77,6 +77,7 @@ export type LibraryState = {
   settings: Settings
 }
 export type SearchResult = {
+  paperId?: string
   id: string
   title: string
   authors: string
@@ -85,6 +86,10 @@ export type SearchResult = {
   url: string
   pdfUrl: string
   source: string
+}
+export type PaperSearch = {
+  results: SearchResult[]
+  notice?: string
 }
 export type Model = {
   id: string

@@ -1,0 +1,58 @@
+{
+  "generatedAt": "2026-09-29T06:17:11.488Z",
+  "checks": [
+    {
+      "query": "2602.18882",
+      "count": 1,
+      "id": "2602.18882",
+      "title": "SceneTok: A Compressed, Diffusable Token Space for 3D Scenes",
+      "source": "arXiv",
+      "elapsedMs": 141,
+      "notice": ""
+    },
+    {
+      "query": "arXiv:2602.18882",
+      "count": 1,
+      "id": "2602.18882",
+      "title": "SceneTok: A Compressed, Diffusable Token Space for 3D Scenes",
+      "source": "arXiv",
+      "elapsedMs": 0,
+      "notice": ""
+    },
+    {
+      "query": "https://arxiv.org/abs/2602.18882",
+      "count": 1,
+      "id": "2602.18882",
+      "title": "SceneTok: A Compressed, Diffusable Token Space for 3D Scenes",
+      "source": "arXiv",
+      "elapsedMs": 0,
+      "notice": ""
+    },
+    {
+      "query": "SceneTok",
+      "count": 1,
+      "id": "2602.18882v2",
+      "title": "SceneTok: A Compressed, Diffusable Token Space for 3D Scenes",
+      "source": "arXiv",
+      "elapsedMs": 2907,
+      "notice": ""
+    },
+    {
+      "query": "SceneTok: A Compressed, Diffusable Token Space for 3D Scenes",
+      "count": 1,
+      "id": "2602.18882",
+      "title": "SceneTok: A Compressed, Diffusable Token Space for 3D Scenes",
+      "source": "arXiv",
+      "elapsedMs": 6497,
+      "notice": ""
+    },
+    {
+      "query": "SceneTok",
+      "apiUnavailable": true,
+      "liveWebsiteFallback": true,
+      "id": "2602.18882",
+      "elapsedMs": 3718
+    }
+  ],
+  "passed": true
+}

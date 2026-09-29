@@ -92,6 +92,9 @@ export class Research {
         }
     if (recoveredSummary) library.changed()
     for (const chat of library.data.chats) delete chat.activeRequestId
+    library.on('removed', (id) => {
+      this.summaryQueue = this.summaryQueue.filter((item) => item.id !== id)
+    })
     library.on('saved', (id) => {
       if (library.record(id).downloaded) this.queueSummary(id)
     })
@@ -289,7 +292,7 @@ export class Research {
       if (!status.connected) return
       connected = true
       const next = this.summaryQueue.shift()
-      await this.summarize(next.id, next.format).catch(() => {})
+      if (next) await this.summarize(next.id, next.format).catch(() => {})
     } finally {
       this.summarizing = false
       if (!this.closed && connected && this.summaryQueue.length) {

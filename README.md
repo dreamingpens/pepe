@@ -26,7 +26,11 @@ The outputs are `release/mac-arm64/Pepe.app` and `release/Pepe-0.2.0-arm64.dmg`.
 
 This build uses an ad-hoc signature for local use and is not Apple-notarized. Public distribution requires a Developer ID signing and notarization setup. `npm run package:mac` builds only the `.app`; `npm run test:package` checks the packaged executable with disposable data and a local AI protocol fixture.
 
-The app starts on your library dashboard. Open a local PDF, drop one into the window, add a direct PDF URL/arXiv ID, or use **Discover** to search arXiv by title, author, or keywords. The bundled sample is available from an empty library.
+The app starts on your library dashboard. Open a local PDF, drop one into the window, add a direct PDF URL/arXiv ID, or use **Discover** to search arXiv by title, author, keywords, or ID. IDs such as `2602.18882`, `arXiv:2602.18882`, and arXiv abstract/PDF URLs look up that exact paper directly, preserving any requested version. Title searches use the arXiv website if its API is unavailable. Crossref fallback results are clearly labeled when arXiv cannot be searched; an exact ID never falls back to unrelated Crossref papers. The bundled sample is available from an empty library.
+
+Discover marks papers already saved in your library as **Downloaded** and disables repeat downloads; **Open** reads the local copy. This also recognizes arXiv ID and URL variants after restarting. Explicitly different arXiv versions remain separate. From the home screen, drag a saved paper onto an ordinary folder or **Unfiled** to move it; nested folder counts update immediately. Citation papers remain in their managed folder. Use the trash icon on a paper or **Move to Trash** in its details to send its PDF to the system Trash and remove its library entry, summary, annotations, and chats. The PDF can be recovered from Trash.
+
+On macOS, if the native Trash API refuses a file but a normal file move is allowed, Pepe moves it into a unique `Pepe-*` folder inside your system Trash. To recover that PDF, open the folder in Trash and drag it back to your library. This fallback only works on the same volume and never permanently deletes files or overwrites another trashed paper. If both methods fail, the paper and its library entry remain intact.
 
 ## Reading and the assistant
 
@@ -108,11 +112,12 @@ npm run check
 npm test                  # Backend regression tests, build, desktop + browser tests
 npm run test:corpus       # Downloads/indexes ten real arXiv papers; keeps a local ignored cache
 npm run test:live         # Uses the connected Codex account for three live AI checks
+node scripts/validate-discover.mjs # Live arXiv search and PDF opening in the packaged app
 ```
 
 Install Playwright’s browser once with `npx playwright install chromium`. The long-document desktop benchmark uses the corpus cache and runs after `npm run test:corpus`.
 
-Automated tests cover storage and folder safety, concurrent citation downloads, source validation, Codex streaming/resume/cancellation/failure paths, summary caching, restart persistence, native shortcuts, PDF selection, citation/formula clicks, and render virtualization. Routine AI tests use a local protocol fixture and incur no model usage. [Live validation](artifacts/live-validation.json) separately confirms real Astra answers, multi-turn page-image explanations, and fast-mode summaries. Screenshots are written to `artifacts/`.
+Automated tests cover arXiv ID recognition and search outages, storage and folder safety, concurrent citation downloads, source validation, Codex streaming/resume/cancellation/failure paths, summary caching, restart persistence, native shortcuts, PDF selection, citation/formula clicks, and render virtualization. Routine AI tests use a local protocol fixture and incur no model usage. [Live validation](artifacts/live-validation.json) separately confirms real Astra answers, multi-turn page-image explanations, and fast-mode summaries. Screenshots are written to `artifacts/`.
 
 For isolated development/tests, `PEPE_DATA_DIR` and `PEPE_LIBRARY_DIR` override storage locations; `PEPE_CODEX_BIN` selects a Codex executable.
 

@@ -25,6 +25,11 @@ const paths = {
   minus: <path d="M5 12h14" />,
   plus: <path d="M5 12h14M12 5v14" />,
   check: <path d="m5 12 4 4L19 6" />,
+  trash: (
+    <>
+      <path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6" />
+    </>
+  ),
   quote: (
     <>
       <path d="M9 5H4v7h5v-2H5c0 4 1 6 4 7M20 5h-5v7h5v-2h-4c0 4 1 6 4 7" />

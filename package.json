@@ -28,6 +28,7 @@
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.0.9",
+    "cheerio": "^1.2.0",
     "fast-xml-parser": "^5.11.1",
     "katex": "^0.18.9",
     "pdfjs-dist": "6.3.289",

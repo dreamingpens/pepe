@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type HTMLAttributes, type ReactNode } from 'react'
 import { Icon } from './Icons'
 
 export const parentFolder = (path: string) => path.split('/').slice(0, -1).join('/')
@@ -10,11 +10,13 @@ export function FolderTree({
   counts,
   selected,
   onSelect,
+  dropTarget,
 }: {
   folders: string[]
   counts: ReadonlyMap<string, number>
   selected: string | null
   onSelect: (path: string) => void
+  dropTarget?: (path: string) => HTMLAttributes<HTMLElement>
 }) {
   const [collapsed, setCollapsed] = useState<string[]>([])
   const children = new Map<string, string[]>()
@@ -38,7 +40,10 @@ export function FolderTree({
         const closed = collapsed.includes(path) && !containsSelection
         return (
           <li key={path}>
-            <div className={`folder-row ${selected === path ? 'active' : ''}`}>
+            <div
+              className={`folder-row ${selected === path ? 'active' : ''}`}
+              {...dropTarget?.(path)}
+            >
               {hasChildren ? (
                 <button
                   className="folder-toggle"

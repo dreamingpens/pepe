@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <id>http://arxiv.org/abs/2602.18882v2</id>
+    <title>SceneTok: A Compressed, Diffusable Token Space for 3D Scenes</title>
+    <author><name>Mohammad Asim</name></author>
+    <published>2026-02-21T16:08:17Z</published>
+    <summary>Sample abstract: tokens &amp; geometry.</summary>
+  </entry>
+</feed>

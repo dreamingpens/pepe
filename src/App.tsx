@@ -101,9 +101,9 @@ export function App() {
       window.pepe?.platform === 'darwin' || navigator.platform.toLowerCase().includes('mac'),
     commandKey = isMac ? '⌘' : 'Ctrl+'
   const record = library.papers.find((p) => p.id === paper?.record?.id) || paper?.record
-  const refresh = useCallback(() => {
+  const refresh = useCallback(async () => {
     if (window.pepe)
-      void invoke<LibraryState>('library/state')
+      await invoke<LibraryState>('library/state')
         .then(setLibrary)
         .catch((error) => setProblem(error.message))
   }, [])
