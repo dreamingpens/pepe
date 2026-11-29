@@ -341,6 +341,27 @@ export function App() {
         runCommand(command)
       }
     }
+    const commandLeft = (event: KeyboardEvent) => {
+      if (
+        !isMac ||
+        event.key !== 'ArrowLeft' ||
+        !event.metaKey ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.shiftKey
+      )
+        return
+      const target = event.target
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable || target.closest('input, textarea, [role="textbox"]'))
+      )
+        return
+      event.preventDefault()
+      event.stopPropagation()
+      if (!event.repeat) goBack()
+    }
+    window.addEventListener('keydown', commandLeft, true)
     const mouseBack = (event: MouseEvent) => {
       if (event.button !== 3) return
       event.preventDefault()
@@ -352,6 +373,7 @@ export function App() {
     window.addEventListener('keydown', handleKey)
     return () => {
       window.removeEventListener('keydown', handleKey)
+      window.removeEventListener('keydown', commandLeft, true)
       window.removeEventListener('mousedown', mouseBack, true)
       window.removeEventListener('mouseup', mouseBack, true)
       window.removeEventListener('auxclick', mouseBack, true)
