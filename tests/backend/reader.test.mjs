@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   mkdtemp,
+  writeFile,
   readFile,
   readdir,
   mkdir,
@@ -282,7 +283,7 @@ test('saved download aliases reuse the local paper without extra copies or movin
   await assert.rejects(library.move(paper.id, './citations'), /managed automatically/)
 })
 
-test('moving a paper to Trash removes its library data, preserves other papers, and survives refresh', async (t) => {
+test('Trash preserves papers for restoration and emptying removes only trashed data', async (t) => {
   const { library, base } = await libraryFixture(t)
   const paper = await library.register(sample, { sourceUrl: 'https://arxiv.org/pdf/2602.18882v2' })
   await library.save(paper.id, 'World models/Influential')
@@ -299,7 +300,15 @@ test('moving a paper to Trash removes its library data, preserves other papers, 
   const removed = []
   library.on('removed', (id) => removed.push(id))
   const trashPath = join(base, 'trashed.pdf')
-  await library.trash(paper.id, (source) => rename(source, trashPath))
+  await library.trash(paper.id)
+  await library.scan()
+  assert.equal((await library.snapshot()).trash[0].id, paper.id)
+  assert.equal(library.data.chats[0].paperId, paper.id)
+  await library.restore(paper.id)
+  assert.equal(library.record(paper.id).path, path)
+  assert.deepEqual(library.record(other.id).citedBy, [paper.id])
+  await library.trash(paper.id)
+  await library.emptyTrash((source) => rename(source, trashPath))
   await access(trashPath)
   await assert.rejects(access(path), { code: 'ENOENT' })
   await assert.rejects(access(join(base, 'data/indexes', paper.id + '.json')), { code: 'ENOENT' })
@@ -319,6 +328,26 @@ test('moving a paper to Trash removes its library data, preserves other papers, 
   assert.ok(!persisted.papers.some((item) => item.id === paper.id))
 })
 
+test('restore recreates folders and preserves a replacement PDF with the same name', async (t) => {
+  const { library } = await libraryFixture(t)
+  const paper = await library.register(sample)
+  await library.save(paper.id, 'Previous')
+  await library.review(paper.id, { review: 'Keep these notes', rating: 4 })
+  const original = library.record(paper.id).path
+  await library.trash(paper.id)
+  await library.folder('remove', 'Previous')
+  await library.restore(paper.id)
+  assert.equal(library.record(paper.id).path, original)
+  await library.trash(paper.id)
+  await writeFile(original, 'replacement')
+  await library.restore(paper.id)
+  assert.equal(await readFile(original, 'utf8'), 'replacement')
+  const restored = library.record(paper.id)
+  assert.notEqual(restored.path, original)
+  assert.equal(restored.review, 'Keep these notes')
+  assert.deepEqual(await readFile(restored.path), await readFile(sample))
+})
+
 test('failed Trash operations retain the file and metadata; temporary external files cannot be trashed', async (t) => {
   const { library } = await libraryFixture(t)
   const paper = await library.register(sample)
@@ -327,20 +356,21 @@ test('failed Trash operations retain the file and metadata; temporary external f
     calls++
     throw new Error('Trash is unavailable')
   }
-  await assert.rejects(library.trash(paper.id, fail), /Only papers saved/)
+  await assert.rejects(library.trash(paper.id), /Only papers saved/)
   assert.equal(calls, 0)
   await library.save(paper.id)
   const path = library.record(paper.id).path
-  await assert.rejects(library.trash(paper.id, fail), /Trash is unavailable/)
+  await library.trash(paper.id)
+  await assert.rejects(library.emptyTrash(fail), /Trash is unavailable/)
   assert.equal(calls, 1)
-  await access(path)
-  assert.equal(library.record(paper.id).saved, true)
+  assert.equal((await library.snapshot()).trash.length, 1)
   await assert.rejects(
-    library.trash(paper.id, async () => {
+    library.emptyTrash(async () => {
       throw Object.assign(new Error('Trash helper missing'), { code: 'ENOENT' })
     }),
     /Trash helper missing/,
   )
+  await library.restore(paper.id)
   await access(path)
   assert.equal(library.record(paper.id).saved, true)
 })

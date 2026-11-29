@@ -71,6 +71,7 @@ export type PaperRecord = {
   review?: string
 }
 export type LibraryState = {
+  trash?: Pick<PaperRecord, 'id' | 'title' | 'folder'>[]
   root: string
   folders: string[]
   papers: PaperRecord[]

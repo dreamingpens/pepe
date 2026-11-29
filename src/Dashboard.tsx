@@ -37,7 +37,7 @@ export function Dashboard({
   onSettings: (settings: Settings) => void
   onSource: (paper: PaperRecord, source: Source) => void
 }) {
-  const [tab, setTab] = useState<'saved' | 'search' | 'citations'>('saved'),
+  const [tab, setTab] = useState<'saved' | 'search' | 'citations' | 'trash'>('saved'),
     [query, setQuery] = useState(''),
     [folder, setFolder] = useState<string | null>(null),
     [selected, setSelected] = useState('')
@@ -52,6 +52,12 @@ export function Dashboard({
     [folderParent, setFolderParent] = useState('')
   const [historyOpen, setHistoryOpen] = useState(false)
   const summarySize = useSummarySize()
+  const trashed = library.trash || []
+  const [confirmEmpty, setConfirmEmpty] = useState(false)
+  const chooseFolder = (next: string | null) => {
+    if (tab === 'trash') setTab('saved')
+    setFolder(next)
+  }
   const savedPapers = library.papers.filter((paper) => paper.saved)
   const folderCounts = new Map<string, number>()
   for (const paper of savedPapers) {
@@ -220,12 +226,15 @@ export function Dashboard({
               <Icon name="plus" size={15} />
             </button>
           </div>
-          <button className={folder === null ? 'active' : ''} onClick={() => setFolder(null)}>
+          <button
+            className={folder === null && tab !== 'trash' ? 'active' : ''}
+            onClick={() => chooseFolder(null)}
+          >
             All papers<span className="folder-count">{savedPapers.length}</span>
           </button>
           <button
             className={folder === '' ? 'active' : ''}
-            onClick={() => setFolder('')}
+            onClick={() => chooseFolder('')}
             {...drag.folderProps('')}
           >
             Unfiled<span className="folder-count">{folderCounts.get('') || 0}</span>
@@ -235,9 +244,26 @@ export function Dashboard({
             folders={library.folders}
             counts={folderCounts}
             selected={folder}
-            onSelect={setFolder}
+            onSelect={chooseFolder}
             dropTarget={drag.folderProps}
           />
+          <button
+            className={tab === 'trash' ? 'active' : ''}
+            aria-label="Trash"
+            aria-current={tab === 'trash' ? 'page' : undefined}
+            onClick={() => {
+              setTab('trash')
+              setSelected('')
+              setFolder(null)
+              setQuery('')
+              setProblem('')
+            }}
+          >
+            <span>
+              <Icon name="trash" size={13} /> Trash
+            </span>
+            <span className="folder-count">{trashed.length}</span>
+          </button>
           {folder && !managedFolder(folder) && (
             <div className="folder-tools">
               <button
@@ -288,7 +314,44 @@ export function Dashboard({
           </div>
         </aside>
         <section className="paper-list" aria-label="Papers">
-          {tab === 'search' ? (
+          {tab === 'trash' ? (
+            <>
+              <div className="trash-heading">
+                <h2>Trash</h2>
+                <button
+                  className="secondary-button trash-button"
+                  disabled={!!busy || !trashed.length}
+                  onClick={() => setConfirmEmpty(true)}
+                >
+                  Empty Trash
+                </button>
+              </div>
+              {trashed
+                .filter((item) => item.title.toLowerCase().includes(query.toLowerCase()))
+                .map((item) => (
+                  <article className="library-paper" key={item.id}>
+                    <div className="paper-glyph">
+                      <Icon name="paper" size={20} />
+                    </div>
+                    <div>
+                      <h2>{item.title}</h2>
+                      <p>{item.folder || 'Unfiled'}</p>
+                    </div>
+                    <button
+                      className="secondary-button"
+                      disabled={!!busy}
+                      aria-label={`Restore ${item.title}`}
+                      onClick={() =>
+                        void task('restore', () => invoke('paper/restore', { id: item.id }))
+                      }
+                    >
+                      Restore
+                    </button>
+                  </article>
+                ))}
+              {!trashed.length && <p className="muted">Trash is empty.</p>}
+            </>
+          ) : tab === 'search' ? (
             <>
               {busy === 'search' && <p className="muted">Searching for papers…</p>}
               {searchNotice && (
@@ -559,6 +622,46 @@ export function Dashboard({
           </aside>
         )}
       </div>
+      {confirmEmpty && (
+        <div className="modal-backdrop">
+          <section
+            className="simple-modal"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="empty-trash-title"
+            aria-describedby="empty-trash-description"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && !busy) setConfirmEmpty(false)
+            }}
+          >
+            <h2 id="empty-trash-title">Empty Trash?</h2>
+            <p id="empty-trash-description">
+              This removes all {trashed.length} {trashed.length === 1 ? 'paper' : 'papers'} in
+              Trash, including their notes and chats. You cannot undo this in Pepe.
+            </p>
+            <div className="dashboard-actions">
+              <button
+                autoFocus
+                className="secondary-button"
+                disabled={!!busy}
+                onClick={() => setConfirmEmpty(false)}
+              >
+                Cancel
+              </button>
+              <button
+                className="primary-button"
+                disabled={!!busy}
+                onClick={() => {
+                  setConfirmEmpty(false)
+                  void task('empty-trash', () => invoke('library/empty-trash'))
+                }}
+              >
+                Empty Trash
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
       {settingsOpen && (
         <div className="modal-backdrop" onClick={() => setSettingsOpen(false)}>
           <section

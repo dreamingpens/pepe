@@ -1682,6 +1682,15 @@ input::-webkit-outer-spin-button {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.trash-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+}
+.trash-heading h2 {
+  font: 22px Georgia, serif;
+}
 .folder-count {
   flex-shrink: 0;
   min-width: 2ch;

@@ -33,7 +33,9 @@ export async function createServices({ dataDir, root, sample, publish, dialog, s
     'paper/index': (data) => library.index(data.id),
     'paper/save': (data) => library.save(data.id, data.folder),
     'paper/move': (data) => library.move(data.id, data.folder),
-    'paper/trash': (data) => library.trash(data.id, trashItem),
+    'paper/trash': (data) => library.trash(data.id),
+    'paper/restore': (data) => library.restore(data.id),
+    'library/empty-trash': () => library.emptyTrash(trashItem),
     'paper/download': (data) => library.download(data),
     'paper/search': async (data) => {
       const search = await searchPapers(String(data.query || ''))

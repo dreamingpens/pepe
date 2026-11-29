@@ -6,6 +6,7 @@ import {
   writeFile,
   rename,
   copyFile,
+  lstat,
   stat,
   realpath,
   rmdir,
@@ -19,6 +20,9 @@ import { PdfPool } from './pdf-pool.mjs'
 import { exactArxivId, fetchPublic, paperUrl, validatePdf } from './network.mjs'
 import { enrichIndex, CITATION_INDEX_VERSION } from './citations.mjs'
 import { checkedColor, manualHighlight } from './annotations.mjs'
+
+const folderMutation = Symbol('library folders')
+const restoreMarker = (id) => 'Pepe restore reservation ' + id
 
 async function jsonFile(path, fallback) {
   try {
@@ -60,6 +64,8 @@ export class Library extends EventEmitter {
     })
     await mkdir(join(this.data.root, 'citations'), { recursive: true })
     this.data.root = await realpath(this.data.root)
+    this.data.trash ||= []
+    await this.recoverTrash()
     await this.scan()
     return this
   }
@@ -101,6 +107,13 @@ export class Library extends EventEmitter {
       root: this.data.root,
       folders: await this.folders(),
       papers: this.data.papers.map((p) => this.publicRecord(p)),
+      trash: this.data.trash
+        .filter((entry) => entry.root === this.data.root)
+        .map(({ paper }) => ({
+          id: paper.id,
+          title: paper.title,
+          folder: dirname(relative(this.data.root, paper.path)).replace(/^\.$/, ''),
+        })),
       settings: this.data.settings,
     }
   }
@@ -130,7 +143,10 @@ export class Library extends EventEmitter {
       throw new Error('The PDF changed. Reopen it before highlighting.')
     if ((paper.highlights?.length || 0) >= 1000)
       throw new Error('This paper already has 1,000 highlights.')
-    const highlight = { ...manualHighlight(input, index.pages.length), signature: version }
+    const highlight = {
+      ...manualHighlight(input, index.pages.length),
+      signature: version,
+    }
     paper.highlights ||= []
     paper.highlights.push(highlight)
     this.changed()
@@ -157,7 +173,10 @@ export class Library extends EventEmitter {
     const paper = this.record(id)
     checkedColor(color)
     if (typeof visible !== 'boolean') throw new Error('Choose whether to show this color.')
-    paper.highlightVisibility = { ...paper.highlightVisibility, [color]: visible }
+    paper.highlightVisibility = {
+      ...paper.highlightVisibility,
+      [color]: visible,
+    }
     this.changed()
     await this.writeQueue
     return this.publicRecord(paper)
@@ -165,7 +184,9 @@ export class Library extends EventEmitter {
   async folders() {
     const results = ['']
     const visit = async (folder) => {
-      for (const entry of await readdir(join(this.data.root, folder), { withFileTypes: true }))
+      for (const entry of await readdir(join(this.data.root, folder), {
+        withFileTypes: true,
+      }))
         if (entry.isDirectory() && !entry.isSymbolicLink() && !entry.name.startsWith('.')) {
           const next = join(folder, entry.name)
           results.push(next)
@@ -180,6 +201,8 @@ export class Library extends EventEmitter {
     const target = resolve(this.data.root, folder)
     if (target !== this.data.root && !target.startsWith(this.data.root + sep))
       throw new Error('Choose a folder inside your paper library.')
+    if (relative(this.data.root, target).split(sep)[0] === '.pepe-trash')
+      throw new Error('This folder is reserved for Trash.')
     // Check all existing ancestors, so symlinks cannot escape the chosen root.
     let ancestor = target
     while (true) {
@@ -195,7 +218,10 @@ export class Library extends EventEmitter {
     }
     return target
   }
-  async scan() {
+  scan() {
+    return this.mutate(folderMutation, () => this.scanFiles())
+  }
+  async scanFiles() {
     const known = new Map(this.data.papers.map((p) => [p.path, p])),
       found = new Set()
     const visit = async (folder) => {
@@ -237,6 +263,8 @@ export class Library extends EventEmitter {
   }
   async register(path, extra = {}) {
     path = await realpath(path)
+    if (relative(this.data.root, path).split(sep)[0] === '.pepe-trash')
+      throw new Error('Restore this paper from Trash before opening it.')
     const existing = this.data.papers.find((p) => p.path === path)
     if (existing) {
       if (extra.sourceUrl) existing.sourceUrl = extra.sourceUrl
@@ -464,46 +492,152 @@ export class Library extends EventEmitter {
     this.changed()
     return this.publicRecord(paper)
   }
-  trash(id, trashItem) {
-    return this.mutate(id, async () => {
-      const paper = this.record(id)
-      if (!paper.saved) throw new Error('Only papers saved in your library can be moved to Trash.')
-      const local = relative(this.data.root, paper.path)
-      if (
-        local.startsWith('..' + sep) ||
-        local === '..' ||
-        resolve(this.data.root, local) !== paper.path
-      )
-        throw new Error('This paper is outside your library.')
-      await this.safeFolder(dirname(local))
-      await this.indexing.get(id)?.catch(() => {})
-      let actual
-      try {
-        actual = await realpath(paper.path)
-      } catch (error) {
+  async trashPath(entry) {
+    const directory = join(entry.root, '.pepe-trash')
+    await mkdir(directory, { recursive: true, mode: 0o700 })
+    if ((await realpath(directory)) !== directory || basename(entry.paper.id) !== entry.paper.id)
+      throw new Error('Invalid library Trash location.')
+    return join(directory, entry.paper.id + '.pdf')
+  }
+  async recoverTrash() {
+    for (const entry of [...this.data.trash]) {
+      if (!entry.pending) continue
+      const stored = await this.trashPath(entry)
+      const info = await lstat(stored).catch((error) => {
         if (error.code !== 'ENOENT') throw error
+      })
+      if (entry.pending === 'restore' && info) {
+        const restored = await lstat(entry.destination).catch((error) => {
+          if (error.code !== 'ENOENT') throw error
+        })
+        const marker = restoreMarker(entry.paper.id)
+        if (
+          restored?.isFile() &&
+          restored.size === Buffer.byteLength(marker) &&
+          (await readFile(entry.destination, 'utf8')) === marker
+        )
+          await unlink(entry.destination)
+        delete entry.pending
+        delete entry.destination
+        continue
       }
-      if (actual) {
-        if (!actual.startsWith(this.data.root + sep))
-          throw new Error('This paper is outside your library.')
-        await trashItem(actual)
+      if (!info || entry.pending === 'restore') {
+        if (entry.destination) entry.paper.path = entry.destination
+        this.data.trash = this.data.trash.filter((item) => item !== entry)
+        this.data.papers.push(entry.paper)
       }
-      this.data.papers = this.data.papers.filter((item) => item.id !== id)
-      this.data.chats = this.data.chats.filter((chat) => chat.paperId !== id)
-      for (const item of this.data.papers)
-        item.citedBy = item.citedBy.filter((parent) => parent !== id)
-      this.emit('removed', id)
-      this.changed()
-      await this.writeQueue
-      await this.invalidate(paper).catch((error) =>
-        this.emit(
-          'problem',
-          `Paper moved to Trash, but its cache could not be cleared: ${error.message}`,
-        ),
+      delete entry.pending
+      delete entry.destination
+    }
+  }
+  trash(id) {
+    return this.mutate(folderMutation, () =>
+      this.mutate(id, async () => {
+        const paper = this.record(id)
+        if (!paper.saved)
+          throw new Error('Only papers saved in your library can be moved to Trash.')
+        await this.safeFolder(dirname(relative(this.data.root, paper.path)))
+        if ((await realpath(paper.path)) !== paper.path || !(await lstat(paper.path)).isFile())
+          throw new Error('Choose a regular PDF inside the library.')
+        await this.indexing.get(id)?.catch(() => {})
+        const entry = { root: this.data.root, paper, pending: 'trash' }
+        const stored = await this.trashPath(entry)
+        this.data.trash.push(entry)
+        this.data.papers = this.data.papers.filter((item) => item !== paper)
+        try {
+          await this.persist()
+          await rename(paper.path, stored)
+        } catch (error) {
+          this.data.trash = this.data.trash.filter((item) => item !== entry)
+          this.data.papers.push(paper)
+          await this.persist()
+          throw error
+        }
+        delete entry.pending
+        this.changed()
+        await this.writeQueue
+      }),
+    )
+  }
+  restore(id) {
+    return this.mutate(folderMutation, async () => {
+      const entry = this.data.trash.find(
+        (item) => item.root === this.data.root && item.paper.id === id,
       )
+      if (!entry) return
+      const paper = entry.paper
+      const stored = await this.trashPath(entry)
+      if (!(await lstat(stored)).isFile()) throw new Error('The PDF in Trash is unavailable.')
+      const directory = await this.safeFolder(dirname(relative(entry.root, paper.path)))
+      await mkdir(directory, { recursive: true })
+      const filename = basename(paper.path)
+      for (let n = 1; ; n++) {
+        const destination = join(
+          directory,
+          n === 1 ? filename : filename.slice(0, -4) + ' (' + n + ').pdf',
+        )
+        entry.pending = 'restore'
+        entry.destination = destination
+        await this.persist()
+        try {
+          // Reserve the name without overwriting an existing PDF, including on cloud volumes.
+          await writeFile(destination, restoreMarker(id), {
+            flag: 'wx',
+            mode: 0o600,
+          })
+        } catch (error) {
+          delete entry.pending
+          delete entry.destination
+          if (error.code === 'EEXIST') continue
+          await this.persist()
+          throw error
+        }
+        try {
+          await rename(stored, destination)
+        } catch (error) {
+          await unlink(destination)
+          delete entry.pending
+          delete entry.destination
+          await this.persist()
+          throw error
+        }
+        paper.path = destination
+        this.data.trash = this.data.trash.filter((item) => item !== entry)
+        this.data.papers.push(paper)
+        this.changed()
+        await this.writeQueue
+        return
+      }
     })
   }
-  async folder(operation, name, next) {
+  emptyTrash(trashItem, forget = async () => {}) {
+    return this.mutate(folderMutation, async () => {
+      for (const entry of [...this.data.trash].filter((item) => item.root === this.data.root)) {
+        const { paper } = entry
+        const stored = await this.trashPath(entry)
+        const info = await lstat(stored).catch((error) => {
+          if (error.code !== 'ENOENT') throw error
+        })
+        if (info) {
+          if (!info.isFile()) throw new Error('Invalid PDF in Trash.')
+          await trashItem(stored)
+        }
+        this.data.trash = this.data.trash.filter((item) => item !== entry)
+        this.data.chats = this.data.chats.filter((chat) => chat.paperId !== paper.id)
+        for (const item of [...this.data.papers, ...this.data.trash.map((entry) => entry.paper)])
+          item.citedBy = item.citedBy.filter((parent) => parent !== paper.id)
+        this.emit('removed', paper.id)
+        this.changed()
+        await this.writeQueue
+        await this.invalidate(paper)
+        await forget(paper.id)
+      }
+    })
+  }
+  folder(operation, name, next) {
+    return this.mutate(folderMutation, () => this.changeFolder(operation, name, next))
+  }
+  async changeFolder(operation, name, next) {
     if (!name || name === 'citations' || name.startsWith('citations/'))
       throw new Error('The citations folder is managed automatically.')
     const path = await this.safeFolder(name)
@@ -527,19 +661,27 @@ export class Library extends EventEmitter {
         if (error.code !== 'ENOENT') throw error
       }
       await rename(path, target)
-      for (const paper of this.data.papers)
+      for (const paper of [
+        ...this.data.papers,
+        ...this.data.trash
+          .filter((entry) => entry.root === this.data.root)
+          .map((entry) => entry.paper),
+      ])
         if (paper.path.startsWith(path + sep)) paper.path = target + paper.path.slice(path.length)
     } else throw new Error('Unknown folder action.')
     this.changed()
     return this.snapshot()
   }
-  async setRoot(root) {
+  setRoot(root) {
+    return this.mutate(folderMutation, () => this.changeRoot(root))
+  }
+  async changeRoot(root) {
     await mkdir(root, { recursive: true })
     const next = await realpath(root)
     await mkdir(join(next, 'citations'), { recursive: true })
     this.data.root = next
     for (const paper of this.data.papers) paper.saved = false
-    await this.scan()
+    await this.scanFiles()
     return this.snapshot()
   }
   settings(value) {
