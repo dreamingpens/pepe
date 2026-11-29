@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from './Icons'
+import { setBookDragImage } from './dragPreview'
 import type { ReaderHandle, PaperInteraction } from './PdfReader'
 const PdfReader = lazy(() =>
   import('./PdfReader').then((module) => ({ default: module.PdfReader })),
@@ -49,7 +50,28 @@ function savedPreferences(): { width: number; zoom: number; tone: Tone; focusMod
   }
 }
 export function App() {
-  const { paper, loading, error, openFile, openRecord, openSample, close, clearError } = usePaper()
+  const {
+    paper,
+    loading,
+    error,
+    openFile,
+    openRecord,
+    openSample,
+    close,
+    clearError,
+    tabs,
+    selectTab,
+    closeTab,
+    moveTab,
+    goBack,
+    canGoBack,
+  } = usePaper()
+  const [draggedTab, setDraggedTab] = useState('')
+  const [dropTab, setDropTab] = useState('')
+  const activeTab = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    activeTab.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [paper?.pdf])
   const [library, setLibrary] = useState<LibraryState>(initialLibrary)
   const [problem, setProblem] = useState(''),
     [index, setIndex] = useState<PaperIndex | null>(null)
@@ -61,7 +83,12 @@ export function App() {
   const [dragging, setDragging] = useState(false),
     [interaction, setInteraction] = useState<PaperInteraction | null>(null),
     [requestedChatId, setRequestedChatId] = useState('')
-  const [backStack, setBackStack] = useState<PaperRecord[]>([])
+  const readingState = useRef(
+    new Map<
+      string,
+      { page: number; draft: string; passage: Passage | null; panel: PanelTab | null }
+    >(),
+  )
   const [highlightSelection, setHighlightSelection] = useState<HighlightSelection | null>(null)
   const selectHighlightText = useCallback((selection: HighlightSelection | null) => {
     setHighlightSelection(selection)
@@ -144,13 +171,11 @@ export function App() {
   const closePopover = useCallback(() => setInteraction(null), [])
   const showPaper = useCallback(
     async (next: PaperRecord) => {
-      if (paper?.record && next.id !== paper.record.id)
-        setBackStack((stack) => [...stack.slice(-19), paper.record!])
       setInteraction(null)
       setProblem('')
       await openRecord(next)
     },
-    [paper?.record, openRecord],
+    [openRecord],
   )
   const sample = async () => {
     try {
@@ -228,11 +253,18 @@ export function App() {
     close()
     setPanel(null)
     setInteraction(null)
-    setBackStack([])
     refresh()
   }, [close, refresh])
   const runCommand = useCallback(
     (command: ReaderCommand) => {
+      if (command === 'go-back') goBack()
+      if (command === 'close-tab') closeTab()
+      if (command === 'next-tab' || command === 'previous-tab') {
+        const position = tabs.findIndex((item) => item.pdf === paper?.pdf) + 1
+        const next =
+          (position + (command === 'next-tab' ? 1 : -1) + tabs.length + 1) % (tabs.length + 1)
+        selectTab(next === 0 ? null : tabs[next - 1])
+      }
       if (command === 'toggle-chat') void toggleChat()
       if (command === 'toggle-focus') toggleFocus()
       if (command === 'toggle-paper' && paper)
@@ -251,7 +283,7 @@ export function App() {
         }))
       if (command === 'reset-zoom') setZoom(1)
     },
-    [toggleChat, toggleFocus, paper, openChooser, setZoom, home],
+    [toggleChat, toggleFocus, paper, openChooser, setZoom, home, tabs, selectTab, closeTab, goBack],
   )
   useEffect(() => window.pepe?.onCommand(runCommand), [runCommand])
   useEffect(() => {
@@ -262,6 +294,15 @@ export function App() {
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return
+      if (
+        event.key === 'BrowserBack' ||
+        (isMac && event.metaKey && !event.altKey && !event.shiftKey && event.key === '[') ||
+        (event.altKey && !event.metaKey && !event.ctrlKey && event.key === 'ArrowLeft')
+      ) {
+        event.preventDefault()
+        if (!event.repeat) goBack()
+        return
+      }
       if (event.key === 'Escape') {
         setHighlightSelection(null)
         setInteraction(null)
@@ -271,32 +312,51 @@ export function App() {
       if (!(isMac ? event.metaKey : event.ctrlKey)) return
       const key = event.key.toLowerCase(),
         command: ReaderCommand | undefined =
-          key === 'f' && event.shiftKey
-            ? 'toggle-focus'
-            : key === 'h' && event.shiftKey
-              ? 'go-home'
-              : key === 'l'
-                ? event.shiftKey
-                  ? 'toggle-paper'
-                  : 'toggle-chat'
-                : key === 'o'
-                  ? 'open-paper'
-                  : key === '+' || key === '='
-                    ? 'zoom-in'
-                    : key === '-'
-                      ? 'zoom-out'
-                      : key === '0'
-                        ? 'reset-zoom'
-                        : undefined
+          key === 'w'
+            ? 'close-tab'
+            : event.altKey && key === 'arrowright'
+              ? 'next-tab'
+              : event.altKey && key === 'arrowleft'
+                ? 'previous-tab'
+                : key === 'f' && event.shiftKey
+                  ? 'toggle-focus'
+                  : key === 'h' && event.shiftKey
+                    ? 'go-home'
+                    : key === 'l'
+                      ? event.shiftKey
+                        ? 'toggle-paper'
+                        : 'toggle-chat'
+                      : key === 'o'
+                        ? 'open-paper'
+                        : key === '+' || key === '='
+                          ? 'zoom-in'
+                          : key === '-'
+                            ? 'zoom-out'
+                            : key === '0'
+                              ? 'reset-zoom'
+                              : undefined
       if (command) {
         event.preventDefault()
         if (command === 'toggle-focus' && event.repeat) return
         runCommand(command)
       }
     }
+    const mouseBack = (event: MouseEvent) => {
+      if (event.button !== 3) return
+      event.preventDefault()
+      if (event.type === 'mouseup') goBack()
+    }
+    window.addEventListener('mousedown', mouseBack, true)
+    window.addEventListener('mouseup', mouseBack, true)
+    window.addEventListener('auxclick', mouseBack, true)
     window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
-  }, [closePanel, isMac, runCommand])
+    return () => {
+      window.removeEventListener('keydown', handleKey)
+      window.removeEventListener('mousedown', mouseBack, true)
+      window.removeEventListener('mouseup', mouseBack, true)
+      window.removeEventListener('auxclick', mouseBack, true)
+    }
+  }, [closePanel, goBack, isMac, runCommand])
   useEffect(() => {
     try {
       localStorage.setItem('pepe:reading-preferences', JSON.stringify(preferences))
@@ -313,20 +373,29 @@ export function App() {
       return
     }
     document.title = `${paper.title} — Pepe`
-    setPage(1)
-    setPassage(null)
-    setDraft('')
-    setPanel(null)
+    const saved = readingState.current.get(paper.pdf.loadingTask.docId)
+    setPage(saved?.page || 1)
+    setPassage(saved?.passage || null)
+    setDraft(saved?.draft || '')
+    setPanel(saved?.panel || null)
     setRequestedChatId('')
     setInteraction(null)
     requestAnimationFrame(() => {
       readerRef.current?.focus()
+      if (saved) readerRef.current?.goToPage(saved.page)
       if (pendingSource.current && readerRef.current) {
         readerRef.current.goToSource(pendingSource.current)
         pendingSource.current = null
       }
     })
   }, [paper?.pdf])
+  useEffect(() => {
+    if (!paper) return
+    const id = paper.pdf.loadingTask.docId
+    return () => {
+      readingState.current.set(id, { page, draft, passage, panel })
+    }
+  }, [paper?.pdf, page, draft, passage, panel])
   const goToPage = useCallback(
     (number: number) => {
       if (paper && number >= 1 && number <= paper.pdf.numPages) readerRef.current?.goToPage(number)
@@ -335,7 +404,7 @@ export function App() {
   )
   return (
     <div
-      className={`app ${panel && paper ? 'has-panel' : ''}`}
+      className={`app has-document-tabs ${panel && paper ? 'has-panel' : ''}`}
       data-tone={preferences.tone}
       onDragEnter={(event) => {
         event.preventDefault()
@@ -361,6 +430,93 @@ export function App() {
         if (file) void local(file)
       }}
     >
+      <nav className="document-tabs" aria-label="Open papers" role="tablist">
+        <button
+          className="navigation-back"
+          aria-label="Go back"
+          title="Go back"
+          disabled={!canGoBack}
+          onClick={goBack}
+        >
+          <Icon name="left" size={16} />
+        </button>
+        <button
+          className="home-tab"
+          role="tab"
+          aria-label="Home"
+          title="Home"
+          aria-selected={!paper}
+          onClick={home}
+        >
+          <img src={`${import.meta.env.BASE_URL}pepe-logo.png`} alt="" draggable={false} />
+        </button>
+        <div className="paper-tabs">
+          {tabs.map((item, index) => {
+            const id = item.pdf.loadingTask.docId
+            const title = item.record?.title || item.title
+            return (
+              <div
+                key={id}
+                className="document-tab-group"
+                data-drop-edge={
+                  dropTab === id && draggedTab !== id
+                    ? tabs.findIndex((tab) => tab.pdf.loadingTask.docId === draggedTab) < index
+                      ? 'end'
+                      : 'start'
+                    : undefined
+                }
+                onDragOver={(event) => {
+                  if (!draggedTab) return
+                  event.preventDefault()
+                  event.dataTransfer.dropEffect = 'move'
+                  setDropTab(id)
+                }}
+                onDragLeave={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+                    setDropTab('')
+                }}
+                onDrop={(event) => {
+                  if (!draggedTab) return
+                  event.preventDefault()
+                  event.stopPropagation()
+                  moveTab(draggedTab, id)
+                  setDraggedTab('')
+                  setDropTab('')
+                }}
+              >
+                <button
+                  ref={item.pdf === paper?.pdf ? activeTab : undefined}
+                  role="tab"
+                  aria-selected={item.pdf === paper?.pdf}
+                  title={title}
+                  draggable
+                  onDragStart={(event) => {
+                    event.dataTransfer.setData('application/x-pepe-tab', id)
+                    event.dataTransfer.effectAllowed = 'move'
+                    setBookDragImage(event.dataTransfer)
+                    setDraggedTab(id)
+                  }}
+                  onDragEnd={() => {
+                    setDraggedTab('')
+                    setDropTab('')
+                  }}
+                  onClick={() => selectTab(item)}
+                >
+                  {title}
+                </button>
+                <button
+                  className="close-document-tab"
+                  aria-label={`Close ${title}`}
+                  title="Close tab"
+                  onClick={() => closeTab(item)}
+                >
+                  <Icon name="close" size={12} />
+                </button>
+              </div>
+            )
+          })}
+        </div>
+      </nav>
       {paper ? (
         <div className="reading-workspace">
           <header className="titlebar">
@@ -498,18 +654,6 @@ export function App() {
                     }
                   >
                     Save paper
-                  </button>
-                )}
-                {backStack.length > 0 && (
-                  <button
-                    className="text-button"
-                    onClick={() => {
-                      const previous = backStack[backStack.length - 1]
-                      setBackStack((stack) => stack.slice(0, -1))
-                      void openRecord(previous)
-                    }}
-                  >
-                    ← Previous paper
                   </button>
                 )}
               </div>

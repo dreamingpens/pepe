@@ -36,31 +36,57 @@ function createWindow() {
     },
   })
   if (process.platform === 'darwin') window.setWindowButtonVisibility(false)
+  window.on('app-command', (event, command) => {
+    if (command === 'browser-backward') {
+      event.preventDefault()
+      window.webContents.send('reader:command', 'go-back')
+    }
+  })
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   window.webContents.on('will-navigate', (event) => event.preventDefault())
   window.webContents.on('will-attach-webview', (event) => event.preventDefault())
   window.webContents.on('before-input-event', (event, input) => {
+    if (
+      input.type === 'keyDown' &&
+      (input.key === 'BrowserBack' ||
+        (process.platform === 'darwin' &&
+          input.meta &&
+          !input.alt &&
+          !input.shift &&
+          input.key === '[') ||
+        (input.alt && !input.meta && !input.control && input.key === 'ArrowLeft'))
+    ) {
+      event.preventDefault()
+      if (!input.isAutoRepeat) window.webContents.send('reader:command', 'go-back')
+      return
+    }
     if (input.type !== 'keyDown' || !(process.platform === 'darwin' ? input.meta : input.control))
       return
     const key = input.key.toLowerCase()
     const command =
-      key === 'f' && input.shift
-        ? 'toggle-focus'
-        : key === 'h' && input.shift
-          ? 'go-home'
-          : key === 'l'
-            ? input.shift
-              ? 'toggle-paper'
-              : 'toggle-chat'
-            : key === 'o'
-              ? 'open-paper'
-              : key === '+' || key === '='
-                ? 'zoom-in'
-                : key === '-'
-                  ? 'zoom-out'
-                  : key === '0'
-                    ? 'reset-zoom'
-                    : null
+      key === 'w'
+        ? 'close-tab'
+        : input.alt && key === 'arrowright'
+          ? 'next-tab'
+          : input.alt && key === 'arrowleft'
+            ? 'previous-tab'
+            : key === 'f' && input.shift
+              ? 'toggle-focus'
+              : key === 'h' && input.shift
+                ? 'go-home'
+                : key === 'l'
+                  ? input.shift
+                    ? 'toggle-paper'
+                    : 'toggle-chat'
+                  : key === 'o'
+                    ? 'open-paper'
+                    : key === '+' || key === '='
+                      ? 'zoom-in'
+                      : key === '-'
+                        ? 'zoom-out'
+                        : key === '0'
+                          ? 'reset-zoom'
+                          : null
     if (command) {
       // Consume the event once, before either Chromium or the native menu can handle it.
       event.preventDefault()
@@ -159,6 +185,11 @@ app.whenReady().then(async () => {
       {
         label: 'File',
         submenu: [
+          {
+            label: 'Back',
+            accelerator: process.platform === 'darwin' ? 'Cmd+[' : 'Alt+Left',
+            click: () => send('go-back'),
+          },
           { label: 'Open paper…', accelerator: 'CmdOrCtrl+O', click: () => send('open-paper') },
           {
             label: 'Home / library',
@@ -166,7 +197,13 @@ app.whenReady().then(async () => {
             click: () => send('go-home'),
           },
           { type: 'separator' },
-          { role: 'close' },
+          { label: 'Close paper tab', accelerator: 'CmdOrCtrl+W', click: () => send('close-tab') },
+          { label: 'Next tab', accelerator: 'CmdOrCtrl+Alt+Right', click: () => send('next-tab') },
+          {
+            label: 'Previous tab',
+            accelerator: 'CmdOrCtrl+Alt+Left',
+            click: () => send('previous-tab'),
+          },
         ],
       },
       { role: 'editMenu' },

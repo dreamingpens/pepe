@@ -19,10 +19,25 @@ function assetUrl(path: string) {
 
 export function usePaper() {
   const [paper, setPaper] = useState<Paper | null>(null)
+  const [tabs, setTabs] = useState<Paper[]>([])
+  const opened = useRef<Paper[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const pending = useRef<PDFDocumentLoadingTask | null>(null)
   const generation = useRef(0)
+
+  const activeId = useRef<string | null>(null)
+  const visits = useRef<(string | null)[]>([])
+  const [canGoBack, setCanGoBack] = useState(false)
+  const activate = useCallback((next: Paper | null, remember = true) => {
+    const id = next?.pdf.loadingTask.docId ?? null
+    if (id !== activeId.current && remember) visits.current.push(activeId.current)
+    activeId.current = id
+    // Closing a tab can leave consecutive visits to the same destination.
+    while (visits.current.length && visits.current.at(-1) === id) visits.current.pop()
+    setCanGoBack(visits.current.length > 0)
+    setPaper(next)
+  }, [])
 
   const load = useCallback(
     async (source: {
@@ -32,7 +47,20 @@ export function usePaper() {
       title?: string
       record?: PaperRecord
     }) => {
+      const existing = opened.current.find((item) =>
+        source.record
+          ? item.record?.id === source.record.id
+          : source.url && item.filename === source.filename,
+      )
       const current = ++generation.current
+      if (existing) {
+        void pending.current?.destroy()
+        pending.current = null
+        activate(existing)
+        setLoading(false)
+        setError('')
+        return
+      }
       void pending.current?.destroy()
       setLoading(true)
       setError('')
@@ -62,7 +90,7 @@ export function usePaper() {
           return
         }
         const viewport = page.getViewport({ scale: 1 })
-        setPaper({
+        const next: Paper = {
           pdf,
           filename: source.filename,
           title: source.title || source.filename.replace(/\.pdf$/i, ''),
@@ -70,16 +98,21 @@ export function usePaper() {
           record: source.record,
           outline: [],
           firstPageSize: { width: viewport.width, height: viewport.height },
-        })
+        }
+        opened.current = [...opened.current, next]
+        setTabs(opened.current)
+        activate(next)
         pending.current = null
         // Optional metadata never delays the first visible page.
         void pdf
           .getOutline()
           .then((outline) => {
-            if (current === generation.current)
-              setPaper((paper) =>
-                paper?.pdf === pdf ? { ...paper, outline: outline || [] } : paper,
-              )
+            if (!opened.current.some((item) => item.pdf === pdf)) return
+            opened.current = opened.current.map((item) =>
+              item.pdf === pdf ? { ...item, outline: outline || [] } : item,
+            )
+            setTabs(opened.current)
+            setPaper((paper) => (paper?.pdf === pdf ? { ...paper, outline: outline || [] } : paper))
           })
           .catch(() => {})
       } catch (cause) {
@@ -96,7 +129,7 @@ export function usePaper() {
         if (current === generation.current) setLoading(false)
       }
     },
-    [],
+    [activate],
   )
 
   useEffect(() => {
@@ -114,9 +147,9 @@ export function usePaper() {
 
   useEffect(
     () => () => {
-      void paper?.pdf.loadingTask.destroy()
+      for (const item of opened.current) void item.pdf.loadingTask.destroy()
     },
-    [paper?.pdf],
+    [],
   )
 
   const openFile = useCallback(
@@ -148,14 +181,54 @@ export function usePaper() {
       }),
     [load],
   )
-  const close = useCallback(() => {
-    generation.current++
-    void pending.current?.destroy()
-    pending.current = null
-    setPaper(null)
-    setLoading(false)
-  }, [])
+  const selectTab = useCallback(
+    (next: Paper | null, remember = true) => {
+      generation.current++
+      void pending.current?.destroy()
+      pending.current = null
+      setLoading(false)
+      activate(next, remember)
+    },
+    [activate],
+  )
+  const close = useCallback(() => selectTab(null), [selectTab])
+  const goBack = useCallback(() => {
+    if (!visits.current.length) return
+    const id = visits.current.pop()
+    selectTab(opened.current.find((item) => item.pdf.loadingTask.docId === id) ?? null, false)
+  }, [selectTab])
+  const moveTab = (sourceId: string, targetId: string) => {
+    const next = [...opened.current]
+    const from = next.findIndex((item) => item.pdf.loadingTask.docId === sourceId)
+    const to = next.findIndex((item) => item.pdf.loadingTask.docId === targetId)
+    if (from < 0 || to < 0 || from === to) return
+    const [moved] = next.splice(from, 1)
+    next.splice(to, 0, moved)
+    opened.current = next
+    setTabs(next)
+  }
+  const closeTab = useCallback(
+    (target = paper) => {
+      if (!target) return
+      const position = opened.current.findIndex((item) => item.pdf === target.pdf)
+      if (position < 0) return
+      opened.current = opened.current.filter((item) => item.pdf !== target.pdf)
+      visits.current = visits.current.filter((id) => id !== target.pdf.loadingTask.docId)
+      setTabs(opened.current)
+      if (target.pdf === paper?.pdf)
+        selectTab(opened.current[Math.min(position, opened.current.length - 1)] || null, false)
+      else activate(paper, false)
+      void target.pdf.loadingTask.destroy()
+    },
+    [paper, selectTab, activate],
+  )
   return {
+    tabs,
+    selectTab,
+    closeTab,
+    moveTab,
+    goBack,
+    canGoBack,
     paper,
     loading,
     error,

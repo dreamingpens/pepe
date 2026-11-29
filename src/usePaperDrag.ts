@@ -1,4 +1,5 @@
 import { useState, type HTMLAttributes } from 'react'
+import { setBookDragImage } from './dragPreview'
 import { managedFolder } from './FolderTree'
 import type { PaperRecord } from './types'
 
@@ -28,6 +29,7 @@ export function usePaperDrag(
       }
       event.dataTransfer.setData(paperType, paper.id)
       event.dataTransfer.effectAllowed = 'move'
+      setBookDragImage(event.dataTransfer)
       setDraggedId(paper.id)
     },
     onDragEnd: clear,
