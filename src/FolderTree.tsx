@@ -30,11 +30,13 @@ export function FolderTree({
       folderName(a).localeCompare(folderName(b), undefined, { numeric: true }),
     )
 
+  // The empty path denotes Unfiled when rendered as a row. It is always a leaf.
+  children.set('', ['', ...(children.get('') || [])])
   const renderFolders = (parent: string): ReactNode => (
     <ul className="folder-tree" aria-label={parent ? `Subfolders of ${parent}` : 'Library folders'}>
       {(children.get(parent) || []).map((path) => {
         const count = counts.get(path) || 0
-        const hasChildren = children.has(path)
+        const hasChildren = path !== '' && children.has(path)
         const countDescription = `${count} ${count === 1 ? 'paper' : 'papers'}${hasChildren ? ', including subfolders' : ''}`
         const containsSelection = selected?.startsWith(`${path}/`)
         const closed = collapsed.includes(path) && !containsSelection
@@ -63,14 +65,14 @@ export function FolderTree({
               )}
               <button
                 className="folder-select"
-                aria-label={path}
+                aria-label={path || 'Unfiled'}
                 aria-description={countDescription}
                 aria-current={selected === path ? 'page' : undefined}
-                title={`${path} · ${countDescription}`}
+                title={`${path || 'Unfiled'} · ${countDescription}`}
                 onClick={() => onSelect(path)}
               >
                 <span>
-                  {folderName(path)}
+                  {folderName(path) || 'Unfiled'}
                   {path === 'citations' && <span aria-hidden="true"> ↗</span>}
                 </span>
                 <span className="folder-count" aria-hidden="true">

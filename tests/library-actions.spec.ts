@@ -96,6 +96,15 @@ test('downloaded papers stay marked, open locally, move by drag, and can be tras
     const card = page.locator('.library-paper')
     const target = page.getByRole('button', { name: 'World models/Influential', exact: true })
     await expect(target).toBeVisible()
+    const labelLeft = async (name: string | RegExp) => {
+      const label = page.getByRole('button', { name, exact: true }).locator('span').first()
+      return (await label.boundingBox())!.x
+    }
+    const level = await labelLeft('Unfiled')
+    expect(await labelLeft('citations')).toBe(level)
+    expect(await labelLeft('World models')).toBe(level)
+    expect(await labelLeft(/^All papers/)).toBeLessThan(level)
+    expect(await labelLeft('World models/Influential')).toBeGreaterThan(level)
     await card.dragTo(target)
     await expect(card).toContainText('World models/Influential')
     await expect(

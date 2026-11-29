@@ -226,27 +226,26 @@ export function Dashboard({
               <Icon name="plus" size={15} />
             </button>
           </div>
-          <button
-            className={folder === null && tab !== 'trash' ? 'active' : ''}
-            onClick={() => chooseFolder(null)}
-          >
-            All papers<span className="folder-count">{savedPapers.length}</span>
-          </button>
-          <button
-            className={folder === '' ? 'active' : ''}
-            onClick={() => chooseFolder('')}
-            {...drag.folderProps('')}
-          >
-            Unfiled<span className="folder-count">{folderCounts.get('') || 0}</span>
-          </button>
-          <FolderTree
-            key={library.root}
-            folders={library.folders}
-            counts={folderCounts}
-            selected={folder}
-            onSelect={chooseFolder}
-            dropTarget={drag.folderProps}
-          />
+          <ul className="folder-tree">
+            <li>
+              <button
+                className={`folder-root ${folder === null && tab !== 'trash' ? 'active' : ''}`}
+                aria-current={folder === null && tab !== 'trash' ? 'page' : undefined}
+                onClick={() => chooseFolder(null)}
+              >
+                <span>All papers</span>
+                <span className="folder-count">{savedPapers.length}</span>
+              </button>
+              <FolderTree
+                key={library.root}
+                folders={library.folders}
+                counts={folderCounts}
+                selected={folder}
+                onSelect={chooseFolder}
+                dropTarget={drag.folderProps}
+              />
+            </li>
+          </ul>
           <button
             className={tab === 'trash' ? 'active' : ''}
             aria-label="Trash"

@@ -1616,6 +1616,10 @@ input::-webkit-outer-spin-button {
   min-height: 0;
   overflow: auto;
 }
+.folder-root {
+  width: 100%;
+}
+.folder-root,
 .folder-list > button {
   display: flex;
   align-items: center;
@@ -1627,6 +1631,7 @@ input::-webkit-outer-spin-button {
   text-align: left;
   overflow-wrap: anywhere;
 }
+.folder-root.active,
 .folder-list > button.active,
 .folder-row.active {
   background: var(--hover);
