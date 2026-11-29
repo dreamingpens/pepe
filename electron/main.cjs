@@ -36,6 +36,10 @@ function createWindow() {
     },
   })
   if (process.platform === 'darwin') window.setWindowButtonVisibility(false)
+  // Logi Options+ delivers its macOS Back action as a native window swipe.
+  window.on('swipe', (_event, direction) => {
+    if (direction === 'left') window.webContents.send('reader:command', 'go-back')
+  })
   window.on('app-command', (event, command) => {
     if (command === 'browser-backward') {
       event.preventDefault()
