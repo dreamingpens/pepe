@@ -1,0 +1,31 @@
+{
+  "generatedAt": "2026-11-16T13:11:30.869Z",
+  "source": "/Users/jang-wonjun/Documents/Pepe/GEN3C 3D-Informed World-Consistent Video Generation with Precise Camera Control.pdf",
+  "executablePath": "/Users/jang-wonjun/workspace/pepe/release/mac-arm64/Pepe.app/Contents/MacOS/Pepe",
+  "checks": [
+    "Cached PDFs show one complete sentence per pane across multiple rows",
+    "Arrow keys from Korean pane move exactly one whole source sentence",
+    "Page/fraction scrolling follows both directions without a feedback loop",
+    "Page jump synchronizes both PDFs and body focus, with painted content on both pages",
+    "Clicking the real page-4 figure from either PDF skips non-body content",
+    "Clicking an inline formula selects the entire sentence, including its continuation on the next page",
+    "Resize keeps both pane positions and sentence navigation usable"
+  ],
+  "inlineFormula": {
+    "sentenceId": "p4-l102-s0",
+    "text": "where ⊙ denotes element-wise multiplication and M v, ′ ∈ R L × 1 × h × w is obtained by downsampling the M v using minpooling with size H h × W w , in order to align with the latent dimension (Sec. 3).",
+    "pages": [
+      4,
+      5
+    ],
+    "rects": 4,
+    "fragments": [
+      "p4-l104",
+      "p4-l105",
+      "p4-l106",
+      "p4-l107",
+      "p4-l108"
+    ]
+  },
+  "errors": []
+}

@@ -14,7 +14,9 @@ import { PaperSummary } from './PaperSummary'
 import { HighlightActions, HighlightsPanel, HighlightToolbar } from './Highlights'
 import { PaperReview } from './PaperReview'
 import { invoke } from './api'
+import { ShareMenu } from './ShareMenu'
 import type {
+  Chat,
   HighlightSelection,
   LibraryState,
   PaperIndex,
@@ -36,7 +38,14 @@ const initialLibrary: LibraryState = {
     summaryFormat: 'bullets',
   },
 }
-function savedPreferences(): { width: number; zoom: number; tone: Tone; focusMode: boolean } {
+function savedPreferences(): {
+  width: number
+  zoom: number
+  tone: Tone
+  focusMode: boolean
+  focusUnit: 'line' | 'sentence'
+  focusStyle: 'dim' | 'box'
+} {
   try {
     const value = JSON.parse(localStorage.getItem('pepe:reading-preferences') || '{}')
     return {
@@ -44,12 +53,23 @@ function savedPreferences(): { width: number; zoom: number; tone: Tone; focusMod
       zoom: Number.isFinite(value.zoom) ? Math.max(0.5, Math.min(3, value.zoom)) : 1,
       tone: ['warm', 'light', 'night'].includes(value.tone) ? value.tone : 'warm',
       focusMode: value.focusMode === true,
+      focusUnit: value.focusUnit === 'sentence' ? 'sentence' : 'line',
+      focusStyle: value.focusStyle === 'box' ? 'box' : 'dim',
     }
   } catch {
-    return { width: 880, zoom: 1, tone: 'warm', focusMode: false }
+    return {
+      width: 880,
+      zoom: 1,
+      tone: 'warm',
+      focusMode: false,
+      focusUnit: 'line',
+      focusStyle: 'dim',
+    }
   }
 }
 export function App() {
+  const [bilingual, setBilingual] = useState(false)
+  const [parallelPdf, setParallelPdf] = useState(false)
   const {
     paper,
     loading,
@@ -247,6 +267,12 @@ export function App() {
       })),
     [],
   )
+  const zoomBy = useCallback((factor: number) => {
+    setPreferences((value) => ({
+      ...value,
+      zoom: Math.max(0.5, Math.min(3, Math.round(value.zoom * factor * 1000) / 1000)),
+    }))
+  }, [])
   const setTone = useCallback((tone: Tone) => setPreferences((value) => ({ ...value, tone })), [])
   const home = useCallback(() => {
     pendingSource.current = null
@@ -255,8 +281,36 @@ export function App() {
     setInteraction(null)
     refresh()
   }, [close, refresh])
+  const currentPaperId = useRef(paper?.record?.id)
+  currentPaperId.current = paper?.record?.id
+  const creatingChat = useRef(false)
+  const freshChat = useCallback(async () => {
+    const paperId = paper?.record?.id
+    if (!paperId || creatingChat.current) return
+    creatingChat.current = true
+    try {
+      const chat = await invoke<Chat>('chat/new', { paperId })
+      localStorage.setItem(`pepe:chat:${paperId}`, chat.id)
+      if (currentPaperId.current !== paperId) return
+      setRequestedChatId(chat.id)
+      setDraft('')
+      setPassage(null)
+      setInteraction(null)
+      setPanel('chat')
+    } catch (error) {
+      if (currentPaperId.current === paperId) setProblem((error as Error).message)
+    } finally {
+      creatingChat.current = false
+    }
+  }, [paper?.record?.id])
   const runCommand = useCallback(
     (command: ReaderCommand) => {
+      if (command === 'new-chat') void freshChat()
+      if (command === 'find-paper') {
+        setInteraction(null)
+        setPanel(null)
+        requestAnimationFrame(() => readerRef.current?.openFind())
+      }
       if (command === 'go-back') goBack()
       if (command === 'close-tab') closeTab()
       if (command === 'next-tab' || command === 'previous-tab') {
@@ -283,7 +337,19 @@ export function App() {
         }))
       if (command === 'reset-zoom') setZoom(1)
     },
-    [toggleChat, toggleFocus, paper, openChooser, setZoom, home, tabs, selectTab, closeTab, goBack],
+    [
+      toggleChat,
+      toggleFocus,
+      paper,
+      openChooser,
+      setZoom,
+      home,
+      tabs,
+      selectTab,
+      closeTab,
+      goBack,
+      freshChat,
+    ],
   )
   useEffect(() => window.pepe?.onCommand(runCommand), [runCommand])
   useEffect(() => {
@@ -309,35 +375,40 @@ export function App() {
         closePanel()
         return
       }
-      if (!(isMac ? event.metaKey : event.ctrlKey)) return
+      const controlZoom = event.ctrlKey && ['+', '=', '-', '0'].includes(event.key)
+      if (!(isMac ? event.metaKey || controlZoom : event.ctrlKey)) return
       const key = event.key.toLowerCase(),
         command: ReaderCommand | undefined =
-          key === 'w'
-            ? 'close-tab'
-            : event.altKey && key === 'arrowright'
-              ? 'next-tab'
-              : event.altKey && key === 'arrowleft'
-                ? 'previous-tab'
-                : key === 'f' && event.shiftKey
-                  ? 'toggle-focus'
-                  : key === 'h' && event.shiftKey
-                    ? 'go-home'
-                    : key === 'l'
-                      ? event.shiftKey
-                        ? 'toggle-paper'
-                        : 'toggle-chat'
-                      : key === 'o'
-                        ? 'open-paper'
-                        : key === '+' || key === '='
-                          ? 'zoom-in'
-                          : key === '-'
-                            ? 'zoom-out'
-                            : key === '0'
-                              ? 'reset-zoom'
-                              : undefined
+          key === 'n'
+            ? 'new-chat'
+            : key === 'w'
+              ? 'close-tab'
+              : event.altKey && key === 'arrowright'
+                ? 'next-tab'
+                : event.altKey && key === 'arrowleft'
+                  ? 'previous-tab'
+                  : key === 'f' && event.shiftKey
+                    ? 'toggle-focus'
+                    : key === 'f'
+                      ? 'find-paper'
+                      : key === 'h' && event.shiftKey
+                        ? 'go-home'
+                        : key === 'l'
+                          ? event.shiftKey
+                            ? 'toggle-paper'
+                            : 'toggle-chat'
+                          : key === 'o'
+                            ? 'open-paper'
+                            : key === '+' || key === '='
+                              ? 'zoom-in'
+                              : key === '-'
+                                ? 'zoom-out'
+                                : key === '0'
+                                  ? 'reset-zoom'
+                                  : undefined
       if (command) {
         event.preventDefault()
-        if (command === 'toggle-focus' && event.repeat) return
+        if ((command === 'toggle-focus' || command === 'new-chat') && event.repeat) return
         runCommand(command)
       }
     }
@@ -538,21 +609,8 @@ export function App() {
             )
           })}
         </div>
-      </nav>
-      {paper ? (
-        <div className="reading-workspace">
-          <header className="titlebar">
-            <button
-              className="paper-tab"
-              aria-label="Open reading controls"
-              aria-expanded={panel === 'paper'}
-              title={`Reading controls · ${commandKey}⇧L`}
-              onClick={() => (panel === 'paper' ? closePanel() : setPanel('paper'))}
-            >
-              <Icon name="paper" size={14} />
-              <span>{record?.title || paper.title}</span>
-              <Icon name="down" size={11} />
-            </button>
+        {paper && (
+          <div className="document-tabs-actions">
             {preferences.focusMode && (
               <button
                 className="focus-mode-indicator"
@@ -564,7 +622,29 @@ export function App() {
                 <Icon name="close" size={12} />
               </button>
             )}
-          </header>
+            <ShareMenu
+              title={record?.title || paper.title}
+              candidates={[record?.sourceUrl, record?.url, record?.filename, record?.id]}
+              onOpen={(url) => {
+                if (window.pepe)
+                  void invoke('link/open', { url }).catch((error) => setProblem(error.message))
+                else window.open(url, '_blank', 'noopener')
+              }}
+            />
+            <button
+              className="reading-controls-button"
+              aria-label="Open reading controls"
+              aria-expanded={panel === 'paper'}
+              title={`Reading controls · ${commandKey}⇧L`}
+              onClick={() => (panel === 'paper' ? closePanel() : setPanel('paper'))}
+            >
+              <Icon name="paper" size={15} />
+            </button>
+          </div>
+        )}
+      </nav>
+      {paper ? (
+        <div className="reading-workspace">
           <Suspense fallback={<div className="loading-indicator">Opening paper…</div>}>
             <PdfReader
               key={paper.pdf.loadingTask.docId}
@@ -572,7 +652,15 @@ export function App() {
               paper={paper}
               preferredWidth={preferences.width}
               zoom={preferences.zoom}
+              onZoomBy={zoomBy}
               focusMode={preferences.focusMode}
+              focusUnit={preferences.focusUnit}
+              focusStyle={preferences.focusStyle}
+              bilingual={bilingual}
+              parallelPdf={parallelPdf}
+              onSentenceFocus={() =>
+                setPreferences((value) => ({ ...value, focusMode: true, focusUnit: 'sentence' }))
+              }
               onPageChange={setPage}
               index={index}
               highlights={
@@ -583,6 +671,13 @@ export function App() {
               onInteraction={(interaction) => {
                 if (record) setInteraction(interaction)
               }}
+              onExternalLink={
+                window.pepe
+                  ? (url) => {
+                      void invoke('link/open', { url }).catch((error) => setProblem(error.message))
+                    }
+                  : undefined
+              }
             />
           </Suspense>
         </div>
@@ -634,7 +729,73 @@ export function App() {
             zoom={preferences.zoom}
             setZoom={setZoom}
             focusMode={preferences.focusMode}
+            focusUnit={bilingual || parallelPdf ? 'sentence' : preferences.focusUnit}
             toggleFocus={toggleFocus}
+            readingControls={
+              paper ? (
+                <div className="sentence-controls">
+                  <select
+                    aria-label="Focus unit"
+                    disabled={bilingual || parallelPdf}
+                    value={bilingual || parallelPdf ? 'sentence' : preferences.focusUnit}
+                    onChange={(event) =>
+                      setPreferences((value) => ({
+                        ...value,
+                        focusUnit: event.target.value as 'line' | 'sentence',
+                      }))
+                    }
+                  >
+                    <option value="line">줄 단위</option>
+                    <option value="sentence">문장 단위</option>
+                  </select>
+                  <select
+                    aria-label="Focus style"
+                    value={preferences.focusStyle}
+                    onChange={(event) => {
+                      const style = event.target.value as 'dim' | 'box'
+                      setPreferences((value) => ({
+                        ...value,
+                        focusStyle: style,
+                        focusMode: true,
+                        focusUnit:
+                          parallelPdf || bilingual || style === 'box'
+                            ? 'sentence'
+                            : value.focusUnit,
+                      }))
+                    }}
+                  >
+                    <option value="dim">배경 어둡게</option>
+                    <option value="box">빨간 박스</option>
+                  </select>
+                  <button
+                    aria-pressed={bilingual}
+                    onClick={() => {
+                      setParallelPdf(false)
+                      setBilingual((value) => !value)
+                      setPreferences((value) => ({ ...value, focusUnit: 'sentence' }))
+                    }}
+                  >
+                    영어 + 한국어
+                  </button>
+                  <button
+                    aria-pressed={parallelPdf}
+                    onClick={() => {
+                      setBilingual(false)
+                      setParallelPdf((value) => !value)
+                      setPreferences((value) => ({
+                        ...value,
+                        focusMode: true,
+                        focusUnit: 'sentence',
+                        focusStyle: 'box',
+                      }))
+                      if (!parallelPdf) closePanel()
+                    }}
+                  >
+                    원문 + 한국어 PDF
+                  </button>
+                </div>
+              ) : null
+            }
             tone={preferences.tone}
             setTone={setTone}
             commandKey={commandKey}
@@ -706,6 +867,7 @@ export function App() {
             }
             chat={
               <ChatPanel
+                key={`${paper.pdf.loadingTask.docId}:${requestedChatId}`}
                 paper={paper}
                 index={index}
                 page={page}

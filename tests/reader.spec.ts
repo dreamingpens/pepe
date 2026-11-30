@@ -105,17 +105,36 @@ test('focus mode persists, tracks zoom in narrow windows, and can be toggled by 
   await expect(page.locator('.reading-focus-mask')).toHaveCount(0)
 })
 
-test('reading mode exposes only the paper tab, including on hover', async ({ page }) => {
+test('reading mode keeps paper tabs and reading controls stable on hover', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await start(page)
-  await expect(page.getByRole('button')).toHaveCount(1)
+  const controls = page.getByRole('button', { name: 'Open reading controls' })
+  const tabs = page.getByRole('tablist', { name: 'Open papers' })
+  await expect(controls).toBeVisible()
+  await expect(tabs.getByRole('tab', { name: 'Home', exact: true })).toBeVisible()
+  await expect(
+    tabs.getByRole('tab', { name: 'Attention Is All You Need', exact: true }),
+  ).toHaveAttribute('aria-selected', 'true')
   await expect(panel(page)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '영어 + 한국어', exact: true })).toHaveCount(0)
   await page.mouse.move(1437, 450)
   await page.mouse.move(700, 45)
-  await expect(page.getByRole('button')).toHaveCount(1)
+  await expect(controls).toBeVisible()
+  await expect(panel(page)).toHaveCount(0)
+  await expect(
+    tabs.getByRole('tab', { name: 'Attention Is All You Need', exact: true }),
+  ).toHaveAttribute('aria-selected', 'true')
   await expect(page.locator('.textLayer').first()).toContainText('Attention Is All You Need')
   await page.screenshot({ path: 'artifacts/reading.png', animations: 'disabled' })
+  await controls.click()
+  await expect(panel(page)).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Paper', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  await expect(page.getByRole('button', { name: '영어 + 한국어', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: '원문 + 한국어 PDF', exact: true })).toBeVisible()
   expect(errors).toEqual([])
 })
 
@@ -141,7 +160,12 @@ test('reading controls navigate, resize, and return to a clean paper', async ({ 
   expect(Math.abs(after!.y - before!.y)).toBeLessThan(6)
   await page.keyboard.press('Escape')
   await expect(panel(page)).toHaveCount(0)
-  await expect(page.getByRole('button')).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Open reading controls' })).toBeVisible()
+  await expect(
+    page
+      .getByRole('tablist', { name: 'Open papers' })
+      .getByRole('tab', { name: 'Attention Is All You Need', exact: true }),
+  ).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('main')).toBeFocused()
 })
 

@@ -12,7 +12,7 @@ import type { LibraryState, PaperIndex } from '../src/types'
 import { resolve, join } from 'node:path'
 
 const modifier = process.platform === 'darwin' ? 'Meta' : 'Control'
-async function launch() {
+async function launch(extraEnv: Record<string, string> = {}) {
   const base = await mkdtemp(join(tmpdir(), 'pepe-workflows-'))
   const env = Object.fromEntries(
     Object.entries(process.env).filter(
@@ -26,6 +26,7 @@ async function launch() {
     PEPE_LIBRARY_DIR: join(base, 'papers'),
     PEPE_CODEX_BIN: resolve('tests/fixtures/codex.cjs'),
     PEPE_TEST_RPC_LOG: join(base, 'rpc.jsonl'),
+    ...extraEnv,
   })
   const app = await electron.launch({ args: [resolve('.')], env })
   const page = await app.firstWindow()
@@ -38,6 +39,147 @@ async function sample(page: Page) {
 async function close(app: ElectronApplication, base: string) {
   await app.close()
   await rm(base, { recursive: true, force: true })
+}
+
+test('PDF GitHub links open in the default browser and reject non-web protocols', async () => {
+  const { app, page, base } = await launch()
+  try {
+    await app.evaluate(({ shell }) => {
+      const state = globalThis as typeof globalThis & { openedLinks: string[] }
+      state.openedLinks = []
+      shell.openExternal = async (url) => {
+        state.openedLinks.push(url)
+      }
+    })
+    await sample(page)
+    await page.keyboard.press(`${modifier}+Shift+l`)
+    await page.getByLabel('Page number').fill('10')
+    await page.getByLabel('Page number').press('Enter')
+    await page.keyboard.press('Escape')
+    const github = page
+      .locator(
+        '.pdf-page[data-page-number="10"] .pdf-external-link[href="https://github.com/tensorflow/tensor2tensor"]',
+      )
+      .first()
+    await github.click()
+    await expect
+      .poll(() =>
+        app.evaluate(
+          () => (globalThis as typeof globalThis & { openedLinks: string[] }).openedLinks,
+        ),
+      )
+      .toEqual(['https://github.com/tensorflow/tensor2tensor'])
+    expect(page.url()).toBe('pepe://reader/index.html')
+    await page.keyboard.press(`${modifier}+Shift+f`)
+    await github.focus()
+    await github.press('Enter')
+    await expect
+      .poll(() =>
+        app.evaluate(
+          () => (globalThis as typeof globalThis & { openedLinks: string[] }).openedLinks.length,
+        ),
+      )
+      .toBe(2)
+    for (const url of [
+      'file:///tmp/example',
+      'javascript:alert(1)',
+      'https://user:password@github.com/repo',
+    ]) {
+      const error = await page.evaluate(async (url) => {
+        try {
+          await window.pepe!.invoke('link/open', { url })
+          return ''
+        } catch (error) {
+          return String(error)
+        }
+      }, url)
+      expect(error).toContain('Only HTTP and HTTPS')
+    }
+    expect(
+      await app.evaluate(
+        () => (globalThis as typeof globalThis & { openedLinks: string[] }).openedLinks.length,
+      ),
+    ).toBe(2)
+  } finally {
+    await close(app, base)
+  }
+})
+
+for (const available of [false, true]) {
+  test(`GPT-6.1 Sol is ${available ? 'selectable and saved when available' : 'disabled when absent from the account catalog'}`, async () => {
+    const { app, page, base, env } = await launch({ PEPE_TEST_SOL61: available ? '1' : '0' })
+    let restarted: ElectronApplication | null = null
+    try {
+      await sample(page)
+      await page.keyboard.press(`${modifier}+l`)
+      await page.getByRole('button', { name: 'Assistant settings' }).click()
+      await expect(page.getByText('Connected through Codex · test')).toBeVisible()
+      await expect(page.getByText('Codex installed: 0.159.2 · Connected: 0.159.2')).toBeVisible()
+      const model = page.getByLabel('AI model')
+      const sol = model.locator('option[value="gpt-6.1-sol"]')
+      await expect(sol).toHaveCount(1)
+      if (!available) {
+        await expect(sol).toHaveJSProperty('disabled', true)
+        await expect(model).toHaveValue('gpt-6-astra')
+        await expect(
+          page.getByText(/This Codex connection does not list GPT-6.1 Sol/),
+        ).toBeVisible()
+        return
+      }
+      await expect(sol).toHaveJSProperty('disabled', false)
+      await model.selectOption('gpt-6.1-sol')
+      await expect(page.getByLabel('Thinking level')).toHaveValue('medium')
+      await expect(page.getByLabel('Thinking level').locator('option')).toHaveText([
+        'low',
+        'medium',
+        'high',
+        'xhigh',
+        'max',
+      ])
+      await page.getByLabel('Thinking level').selectOption('max')
+      await page.getByRole('button', { name: 'Reconnect', exact: true }).click()
+      await expect(page.getByRole('button', { name: 'Reconnect', exact: true })).toBeEnabled()
+      await expect(model).toHaveValue('gpt-6.1-sol')
+      await page.getByRole('button', { name: 'Update Codex', exact: true }).click()
+      await expect(page.locator('.settings-form').getByRole('status')).toHaveText(
+        'Update check complete. Connected with Codex 0.159.2.',
+      )
+      await expect(model).toHaveValue('gpt-6.1-sol')
+      await expect
+        .poll(
+          async () =>
+            (await page.evaluate(() => window.pepe!.invoke<LibraryState>('library/state')))
+              .settings,
+        )
+        .toMatchObject({ model: 'gpt-6.1-sol', effort: 'max' })
+      await page.getByRole('button', { name: 'Assistant settings' }).click()
+      await page.getByRole('textbox', { name: 'Ask about this paper' }).fill('Explain attention')
+      await page.getByRole('button', { name: 'Send message' }).click()
+      await expect(page.locator('.chat-message.assistant .source-link')).toBeVisible()
+      const requests = (await readFile(join(base, 'rpc.jsonl'), 'utf8'))
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line))
+      expect(requests.some((r) => r.method === 'cli/update')).toBe(true)
+      expect(requests.find((r) => r.method === 'thread/start').params.model).toBe('gpt-6.1-sol')
+      expect(requests.find((r) => r.method === 'turn/start').params).toMatchObject({
+        model: 'gpt-6.1-sol',
+        effort: 'max',
+      })
+      await app.close()
+      restarted = await electron.launch({ args: [resolve('.')], env })
+      const next = await restarted.firstWindow()
+      await sample(next)
+      await next.keyboard.press(`${modifier}+l`)
+      await next.getByRole('button', { name: 'Assistant settings' }).click()
+      await expect(next.getByLabel('AI model')).toHaveValue('gpt-6.1-sol')
+      await expect(next.getByLabel('Thinking level')).toHaveValue('max')
+    } finally {
+      if (restarted) await restarted.close()
+      else if (app.process().exitCode === null) await app.close()
+      await rm(base, { recursive: true, force: true })
+    }
+  })
 }
 
 test('assistant tables render while streaming and retain math, alignment, and clickable sources', async () => {
@@ -247,7 +389,11 @@ test('Paper tab generates and reuses bullet summaries with working source links'
     await expect(summary.locator('.answer-markdown > ul > li')).toHaveCount(4)
     await summary.locator('summary').click()
     await expect(summary.locator('.answer-markdown')).toBeHidden()
-    await expect(page.getByRole('button', { name: 'Open a paper' })).toBeInViewport()
+    const openPaper = page.getByRole('button', { name: 'Open a paper' })
+    // Reading controls may grow while the panel remains independently scrollable.
+    await openPaper.scrollIntoViewIfNeeded()
+    await expect(openPaper).toBeInViewport()
+    await expect(openPaper).toBeEnabled()
     const state = (await page.evaluate(() => window.pepe!.invoke('library/state'))) as LibraryState
     expect(state.settings.summaryFormat).toBe('paragraph')
     expect(state.papers[0].summary.bullets.status).toBe('ready')

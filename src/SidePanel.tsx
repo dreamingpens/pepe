@@ -22,7 +22,9 @@ export function SidePanel({
   zoom,
   setZoom,
   focusMode,
+  focusUnit,
   toggleFocus,
+  readingControls,
   tone,
   setTone,
   chat,
@@ -47,6 +49,8 @@ export function SidePanel({
   zoom: number
   setZoom: (zoom: number) => void
   focusMode: boolean
+  focusUnit: 'line' | 'sentence'
+  readingControls: ReactNode
   toggleFocus: () => void
   tone: Tone
   setTone: (tone: Tone) => void
@@ -170,14 +174,16 @@ export function SidePanel({
                   </span>
                 </button>
                 <p>
-                  Keep one body-text line clear. Click a line or use ↑ / ↓ to move. {commandKey}L
-                  asks about the focused text.
+                  Keep one body-text {focusUnit} clear. Click text or use ↑ / ↓ to move by{' '}
+                  {focusUnit}. {commandKey}L asks about the focused text.
                 </p>
                 <span className="focus-mode-shortcut">
-                  <kbd>{commandKey}⇧F</kbd> to toggle · skips figures, equations, and footnotes
+                  <kbd>{commandKey}⇧F</kbd> to toggle · skips figures, displayed equations, and
+                  footnotes
                 </span>
               </section>
             )}
+            {readingControls}
             {summary}
             <button className="open-button" onClick={openFile} disabled={loading}>
               <Icon name="open" />
@@ -258,7 +264,7 @@ export function SidePanel({
                     className="zoom-reset"
                     onClick={() => setZoom(1)}
                     aria-label="Reset paper zoom"
-                    title={`${commandKey}0 · Reset zoom`}
+                    title={`${commandKey}0 · Reset zoom. Ctrl or ⌘ + scroll over the paper to zoom.`}
                   >
                     {Math.round(zoom * 100)}%
                   </button>

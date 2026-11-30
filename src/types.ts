@@ -1,3 +1,9 @@
+export type CitationMetrics = {
+  citationCount?: number
+  citationSource?: string
+  citationUpdatedAt?: number
+  publishedAt?: string
+}
 export type Source = { page: number; line: string; y: number; text: string }
 export type HighlightColor = 'yellow' | 'green' | 'blue' | 'pink'
 export type AIHighlightOptions = {
@@ -36,7 +42,7 @@ export type Settings = {
   summaryFormat: 'bullets' | 'paragraph'
   autoSummary: boolean
 }
-export type PaperRecord = {
+export type PaperRecord = CitationMetrics & {
   id: string
   title: string
   author: string
@@ -77,7 +83,7 @@ export type LibraryState = {
   papers: PaperRecord[]
   settings: Settings
 }
-export type SearchResult = {
+export type SearchResult = CitationMetrics & {
   paperId?: string
   id: string
   title: string
@@ -105,6 +111,11 @@ export type Account = {
   error?: string
   accountType?: string
   plan?: string
+}
+export type CodexRuntime = {
+  installedVersion: string
+  runningVersion: string
+  updateSupported: boolean
 }
 export type Citation = {
   id: string

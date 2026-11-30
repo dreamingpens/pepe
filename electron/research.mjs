@@ -1,3 +1,4 @@
+import { citationContext } from './citation-context.mjs'
 import { randomUUID } from 'node:crypto'
 import { aiHighlights, highlightCandidates } from './annotations.mjs'
 import { highlightOptions, highlightPlan } from './highlight-plan.mjs'
@@ -63,7 +64,8 @@ export function answerSources(text, index) {
   return sources
 }
 export class Research {
-  constructor(library, codex, publish) {
+  constructor(library, codex, publish, resolver) {
+    this.resolver = resolver
     this.library = library
     this.codex = codex
     this.publish = publish
@@ -202,7 +204,15 @@ export class Research {
                 .map((m) => `${m.role}: ${m.text}`)
                 .join('\n')}\n`
             : ''
-        const prompt = `${paperContext(index, text, passage?.page || visualPage || page)}\n${prior}\n${passage ? `Selected passage, page ${passage.page}: <quote>${passage.text}</quote>\n` : ''}${visualPage ? `The attached image is the COMPLETE page ${visualPage}. ${visual?.text || ''} ${visual?.point ? `The reader clicked at x=${visual.point.x.toFixed(2)}, y=${visual.point.y.toFixed(2)} of the page; explain the nearby visual or formula.` : ''}\n` : ''}Response verbosity: ${settings.verbosity}.\nReader question: ${text}`
+        const citations = await citationContext({
+          index,
+          passage,
+          paperId: chat.paperId,
+          library: this.library,
+          resolver: this.resolver,
+          cancelled: () => this.cancelled.has(requestId),
+        })
+        const prompt = `${citations}${paperContext(index, text, passage?.page || visualPage || page)}\n${prior}\n${passage ? `Selected passage, page ${passage.page}: <quote>${passage.text}</quote>\n` : ''}${visualPage ? `The attached image is the COMPLETE page ${visualPage}. ${visual?.text || ''} ${visual?.point ? `The reader clicked at x=${visual.point.x.toFixed(2)}, y=${visual.point.y.toFixed(2)} of the page; explain the nearby visual or formula.` : ''}\n` : ''}Response verbosity: ${settings.verbosity}.\nReader question: ${text}`
         if (this.cancelled.has(requestId)) throw new Error('Response stopped.')
         const result = await this.codex.answer({
           requestId,

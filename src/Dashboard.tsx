@@ -1,3 +1,4 @@
+import { CitationCount } from './CitationCount'
 import { useState } from 'react'
 import { invoke } from './api'
 import { Icon } from './Icons'
@@ -50,6 +51,7 @@ export function Dashboard({
   const [dialog, setDialog] = useState<'download' | 'folder' | 'rename' | null>(null),
     [value, setValue] = useState(''),
     [folderParent, setFolderParent] = useState('')
+  const [exportMessage, setExportMessage] = useState('')
   const [historyOpen, setHistoryOpen] = useState(false)
   const summarySize = useSummarySize()
   const trashed = library.trash || []
@@ -128,7 +130,10 @@ export function Dashboard({
     <main className="dashboard">
       <header className="dashboard-header">
         <div>
-          <span className="brand">pepe</span>
+          <span className="brand">
+            <img src={`${import.meta.env.BASE_URL}pepe-logo.png`} alt="" className="brand-logo" />
+            pepe
+          </span>
           <span className="brand-note">Your reading room</span>
         </div>
         <div className="dashboard-actions">
@@ -288,6 +293,24 @@ export function Dashboard({
             </div>
           )}
           <div className="folder-bottom">
+            <button
+              disabled={!!busy}
+              onClick={() =>
+                void task('export', async () => {
+                  setExportMessage('')
+                  const result = await invoke<{ count: number; destination: string } | null>(
+                    'library/export-mobile',
+                  )
+                  if (result)
+                    setExportMessage(
+                      `Exported ${result.count} papers. In Pepe on iPhone, connect this folder from Files. Export again to send updates.`,
+                    )
+                })
+              }
+            >
+              {busy === 'export' ? 'Exporting…' : 'Export for iPhone'}
+            </button>
+            {exportMessage && <p role="status">{exportMessage}</p>}
             <button onClick={() => void task('refresh', () => invoke('library/refresh'))}>
               {busy === 'refresh' ? 'Refreshing…' : 'Refresh library'}
             </button>
@@ -352,6 +375,12 @@ export function Dashboard({
             </>
           ) : tab === 'search' ? (
             <>
+              {results.length > 0 && (
+                <p className="muted">
+                  Sorted by citations, then newest publication date · among retrieved matches.
+                  Unknown counts appear last.
+                </p>
+              )}
               {busy === 'search' && <p className="muted">Searching for papers…</p>}
               {searchNotice && (
                 <p className="muted" role="status">
@@ -364,7 +393,8 @@ export function Dashboard({
                   <article className="search-paper" key={result.id}>
                     <div className="result-meta">
                       {result.source}
-                      {result.source === 'arXiv' ? `:${result.id}` : ''} · {result.year}
+                      {result.source === 'arXiv' ? `:${result.id}` : ''} ·{' '}
+                      {result.publishedAt || result.year} · <CitationCount paper={result} />
                     </div>
                     <h2>{result.title}</h2>
                     <p className="paper-authors">{result.authors}</p>
@@ -449,6 +479,8 @@ export function Dashboard({
                           ? 'Indexing…'
                           : 'PDF'}{' '}
                       · {paper.folder || (paper.saved ? 'Unfiled' : 'Opened temporarily')}
+                      {' · '}
+                      <CitationCount paper={paper} />
                       {paper.summary?.[library.settings.summaryFormat]?.status === 'ready'
                         ? ' · Summary ready'
                         : ''}
@@ -508,6 +540,9 @@ export function Dashboard({
             <div className="summary-content">
               <span className="eyebrow">A CLOSER LOOK</span>
               <h2>{current.title}</h2>
+              <p className="muted">
+                <CitationCount paper={current} />
+              </p>
               <div className="quick-actions">
                 <button className="primary-button" onClick={() => onOpen(current)}>
                   Read paper

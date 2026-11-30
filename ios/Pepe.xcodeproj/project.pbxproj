@@ -1,0 +1,32 @@
+// !$*UTF8*$!
+{ archiveVersion = 1; classes = {}; objectVersion = 56; objects = {
+234BF8E6EBB73F57BFA00468 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PepeApp.swift; sourceTree = "<group>"; };
+40B69F9855907923C38824E3 = { isa = PBXBuildFile; fileRef = 234BF8E6EBB73F57BFA00468; };
+F697CD6B048455BA0C081F0D = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryStore.swift; sourceTree = "<group>"; };
+3D93C8C7E2731990F4917D43 = { isa = PBXBuildFile; fileRef = F697CD6B048455BA0C081F0D; };
+BD70A310F2F30DD5291DD366 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+375E7102E5615BC742ED6F79 = { isa = PBXBuildFile; fileRef = BD70A310F2F30DD5291DD366; };
+B103F9F351BE1F5EE0D42AD4 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderView.swift; sourceTree = "<group>"; };
+CFD720F621B6BE197BA3FA35 = { isa = PBXBuildFile; fileRef = B103F9F351BE1F5EE0D42AD4; };
+3685E330EC5277A9DD5661C6 = { isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+AA400DFD4219F700A8EA7668 = { isa = PBXBuildFile; fileRef = 3685E330EC5277A9DD5661C6; };
+59BD0A3FF43B32849B319E64 = { isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+7D1043473D55BFA90E8530D3 = { isa = PBXFileReference; explicitFileType = wrapper.application; path = Pepe.app; sourceTree = BUILT_PRODUCTS_DIR; };
+BCE16DD0260827ECF338C787 = { isa = PBXGroup; path = Pepe; sourceTree = "<group>"; children = (234BF8E6EBB73F57BFA00468,F697CD6B048455BA0C081F0D,BD70A310F2F30DD5291DD366,B103F9F351BE1F5EE0D42AD4,59BD0A3FF43B32849B319E64,3685E330EC5277A9DD5661C6); };
+FBDC4F23F93125BBEEAE800C = { isa = PBXGroup; name = Products; sourceTree = "<group>"; children = (7D1043473D55BFA90E8530D3); };
+B28B7AF69320201D1CF206EB = { isa = PBXGroup; sourceTree = "<group>"; children = (BCE16DD0260827ECF338C787,FBDC4F23F93125BBEEAE800C); };
+582681C2EAE02B3F3D399C0C = { isa = XCLocalSwiftPackageReference; relativePath = PepeCore; };
+94A0426E8D3203DA5468CCF0 = { isa = XCSwiftPackageProductDependency; package = 582681C2EAE02B3F3D399C0C; productName = PepeCore; };
+ABFE60E429B642B2B45ADF15 = { isa = PBXBuildFile; productRef = 94A0426E8D3203DA5468CCF0; };
+36D0981B3375D78BE03EA987 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (40B69F9855907923C38824E3,3D93C8C7E2731990F4917D43,375E7102E5615BC742ED6F79,CFD720F621B6BE197BA3FA35); runOnlyForDeploymentPostprocessing = 0; };
+7561BFB015D8F536760CB671 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (ABFE60E429B642B2B45ADF15); runOnlyForDeploymentPostprocessing = 0; };
+0189424A5A60FED329FA868E = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (AA400DFD4219F700A8EA7668); runOnlyForDeploymentPostprocessing = 0; };
+89E1FD6268CC0F221A2BE178 = { isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 17.0; CLANG_ENABLE_MODULES = YES; SWIFT_VERSION = 5.0; }; };
+7082CC0B6FC1282FCEABD07A = { isa = XCBuildConfiguration; name = Debug; buildSettings = { PRODUCT_NAME = "$(TARGET_NAME)"; PRODUCT_BUNDLE_IDENTIFIER = app.pepe.reader; INFOPLIST_FILE = Pepe/Info.plist; GENERATE_INFOPLIST_FILE = NO; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; TARGETED_DEVICE_FAMILY = "1,2"; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; SWIFT_EMIT_LOC_STRINGS = YES; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks"; }; };
+E6DE6C99132752C914FEF632 = { isa = XCBuildConfiguration; name = Release; buildSettings = { SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 17.0; CLANG_ENABLE_MODULES = YES; SWIFT_VERSION = 5.0; }; };
+639A7CA24D39909E713B47F7 = { isa = XCBuildConfiguration; name = Release; buildSettings = { PRODUCT_NAME = "$(TARGET_NAME)"; PRODUCT_BUNDLE_IDENTIFIER = app.pepe.reader; INFOPLIST_FILE = Pepe/Info.plist; GENERATE_INFOPLIST_FILE = NO; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; TARGETED_DEVICE_FAMILY = "1,2"; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_OPTIMIZATION_LEVEL = "-O"; SWIFT_EMIT_LOC_STRINGS = YES; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks"; }; };
+49EA05A46B1A86EA7E413B43 = { isa = XCConfigurationList; buildConfigurations = (89E1FD6268CC0F221A2BE178,E6DE6C99132752C914FEF632); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+F497FD0CF9CA1625C4A860DE = { isa = XCConfigurationList; buildConfigurations = (7082CC0B6FC1282FCEABD07A,639A7CA24D39909E713B47F7); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+0E8A3AD980EC179856012B7E = { isa = PBXNativeTarget; name = Pepe; productName = Pepe; productReference = 7D1043473D55BFA90E8530D3; productType = "com.apple.product-type.application"; buildConfigurationList = F497FD0CF9CA1625C4A860DE; buildPhases = (36D0981B3375D78BE03EA987,7561BFB015D8F536760CB671,0189424A5A60FED329FA868E); buildRules = (); dependencies = (); packageProductDependencies = (94A0426E8D3203DA5468CCF0); };
+98F54143AB4E86B28C3AFEE0 = { isa = PBXProject; attributes = { LastUpgradeCheck = 1600; }; buildConfigurationList = 49EA05A46B1A86EA7E413B43; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; knownRegions = (en,Base); mainGroup = B28B7AF69320201D1CF206EB; productRefGroup = FBDC4F23F93125BBEEAE800C; projectDirPath = ""; projectRoot = ""; targets = (0E8A3AD980EC179856012B7E); packageReferences = (582681C2EAE02B3F3D399C0C); };
+}; rootObject = 98F54143AB4E86B28C3AFEE0; }

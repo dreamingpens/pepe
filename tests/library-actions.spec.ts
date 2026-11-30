@@ -36,7 +36,7 @@ test('downloaded papers stay marked, open locally, move by drag, and can be tras
     const restarted = launches++ > 0
     app = await electron.launch({ args: [resolve('.')], env })
     await app.evaluate(
-      async ({ shell }, fixtures) => {
+      async ({ shell, dialog }, fixtures) => {
         const fs = process.getBuiltinModule('node:fs/promises')
         const path = process.getBuiltinModule('node:path')
         const root = await fs.realpath(fixtures.base)
@@ -46,9 +46,15 @@ test('downloaded papers stay marked, open locally, move by drag, and can be tras
             throw new Error('Test cannot trash files outside its fixture')
           await fs.rename(source, path.join(root, 'Trash', path.basename(source)))
         }
+        dialog.showOpenDialog = async () => ({
+          canceled: false,
+          filePaths: [path.join(root, 'mobile-export')],
+        })
         let downloads = 0
         globalThis.fetch = async (input) => {
           const url = new URL(String(input))
+          if (url.hostname === 'api.semanticscholar.org')
+            return new Response(JSON.stringify({ citationCount: 128 }))
           if (url.pathname.startsWith('/pdf/')) {
             downloads++
             // A second PDF request would violate local reuse, even after restart.
@@ -79,14 +85,37 @@ test('downloaded papers stay marked, open locally, move by drag, and can be tras
     await expect(page.getByRole('button', { name: 'Downloaded', exact: true })).toBeDisabled()
     const state = await page.evaluate(() => window.pepe!.invoke<LibraryState>('library/state'))
     expect(state.papers).toHaveLength(1)
+    expect(state.papers[0].citationCount).toBe(128)
     expect(state.papers[0].sourceUrl).toBe('https://arxiv.org/pdf/2602.18882v2')
     await find(page, '2602.18882')
     await expect(page.getByRole('button', { name: 'Downloaded', exact: true })).toBeDisabled()
     await page.screenshot({ path: 'artifacts/discover-downloaded.png' })
     await page.getByRole('button', { name: 'Open', exact: true }).click()
     await expect(page.locator('.pdf-page canvas').first()).toBeVisible()
+    await page.getByRole('button', { name: 'Share paper' }).click()
+    await expect(page.locator('.share-url')).toHaveText('arxiv.org/abs/2602.18882')
+    await page.screenshot({ path: 'artifacts/share-menu.png' })
+    await page.getByRole('menuitem', { name: 'Copy arXiv link' }).click()
+    await expect(page.getByRole('menuitem', { name: 'Copied' })).toBeVisible()
+    expect(await app!.evaluate(({ clipboard }) => clipboard.readText())).toBe(
+      'https://arxiv.org/abs/2602.18882',
+    )
+    await expect(page.getByRole('menu')).toHaveCount(0)
     await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+Shift+h`)
     await expect(page.locator('.dashboard')).toBeVisible()
+    await expect(page.locator('.library-paper')).toContainText('128 citations')
+    await page.getByRole('button', { name: 'Export for iPhone', exact: true }).click()
+    await expect(page.locator('.folder-bottom [role="status"]')).toContainText('Exported 1 papers')
+    const mobile = JSON.parse(
+      await readFile(join(base, 'mobile-export', 'pepe-library.json'), 'utf8'),
+    )
+    expect(mobile.papers[0].citationCount).toBe(128)
+    expect(mobile.papers[0].path).toBeUndefined()
+    expect(
+      (await readFile(join(base, 'mobile-export', mobile.papers[0].file)))
+        .subarray(0, 4)
+        .toString(),
+    ).toBe('%PDF')
     await page.evaluate(() =>
       window.pepe!.invoke('library/folder', {
         operation: 'create',
@@ -125,6 +154,7 @@ test('downloaded papers stay marked, open locally, move by drag, and can be tras
     await app!.close()
     app = undefined
     page = await start()
+    await expect(page.locator('.library-paper')).toContainText('128 citations')
     await find(page, 'arXiv:2602.18882')
     await expect(page.getByRole('button', { name: 'Downloaded', exact: true })).toBeDisabled()
     await page.getByRole('button', { name: 'Your papers', exact: true }).click()

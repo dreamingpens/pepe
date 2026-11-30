@@ -174,7 +174,7 @@ export function ChatPanel({
         </button>
         <button
           className="icon-button"
-          title="New conversation"
+          title={`New conversation · ${commandKey}N`}
           aria-label="New conversation"
           disabled={!paperId || !!requestId}
           onClick={() => void newChat()}

@@ -7,22 +7,25 @@ import {
   useRef,
   useState,
 } from 'react'
-import { TextLayer, type PDFDocumentProxy, type RenderTask } from 'pdfjs-dist'
 import type { Paper } from './usePaper'
 import type {
   Highlight,
   HighlightColor,
   HighlightSelection,
   PaperIndex,
-  PageIndex,
   Source,
   Visual,
 } from './types'
+import { usePdfFind } from './usePdfFind'
 import { readHighlightSelection } from './highlightSelection'
 import { useReadingFocus } from './useReadingFocus'
+import { KoreanReader } from './KoreanReader'
 import type { FocusLine } from './readingFocus'
+import { PdfPage } from './PdfPage'
+import { KoreanPdfReader, type PdfScrollPosition } from './KoreanPdfReader'
 
 export type ReaderHandle = {
+  openFind: () => void
   documentId: string
   goToPage: (page: number) => void
   goToSource: (source: Source) => void
@@ -51,10 +54,17 @@ export const PdfReader = forwardRef<
     paper: Paper
     preferredWidth: number
     zoom: number
+    onZoomBy: (factor: number) => void
     focusMode: boolean
+    focusUnit?: 'line' | 'sentence'
+    focusStyle?: 'dim' | 'box'
+    bilingual?: boolean
+    parallelPdf?: boolean
+    onSentenceFocus?: () => void
     onPageChange: (page: number) => void
     index?: PaperIndex | null
     onInteraction?: (interaction: PaperInteraction) => void
+    onExternalLink?: (url: string) => void
     highlights?: Highlight[]
     highlightVisibility?: Partial<Record<HighlightColor, boolean>>
     onSelection?: (selection: HighlightSelection | null) => void
@@ -64,18 +74,35 @@ export const PdfReader = forwardRef<
     paper,
     preferredWidth,
     zoom,
+    onZoomBy,
     focusMode,
+    focusUnit = 'line',
+    focusStyle = 'dim',
+    bilingual = false,
+    parallelPdf = false,
+    onSentenceFocus,
     onPageChange,
     index,
     onInteraction,
+    onExternalLink,
     highlights = [],
     highlightVisibility,
     onSelection,
   },
   ref,
 ) {
+  const find = usePdfFind(paper.pdf, index)
   const scrollRef = useRef<HTMLDivElement>(null)
   const position = useRef<Position>({ page: 1, fraction: 0 })
+  const [linkedPosition, setLinkedPosition] = useState<PdfScrollPosition>({ page: 1, fraction: 0 })
+  const expectedLinkedScroll = useRef<number | null>(null)
+  const wheelAnchor = useRef<{
+    page: number
+    fraction: number
+    x: number
+    pointerX: number
+    pointerY: number
+  } | null>(null)
   const horizontalCenter = useRef(0.5)
   const [viewport, setViewport] = useState({ width: 960, height: 960, top: 0 })
   const [highlight, setHighlight] = useState<Source | null>(null)
@@ -121,6 +148,50 @@ export const PdfReader = forwardRef<
   const first = Math.max(0, pageAt(offsets, viewport.top - viewport.height))
   const last = Math.min(paper.pdf.numPages - 1, pageAt(offsets, viewport.top + viewport.height * 2))
 
+  const wheelState = useRef({ onZoomBy, zoom, offsets, heights, width, stackWidth })
+  wheelState.current = { onZoomBy, zoom, offsets, heights, width, stackWidth }
+  useEffect(() => {
+    const root = scrollRef.current!
+    let frame = 0
+    let delta = 0
+    const wheel = (event: WheelEvent) => {
+      const { offsets, heights, width, stackWidth } = wheelState.current
+      if (!(event.ctrlKey || event.metaKey) || event.defaultPrevented) return
+      const movement =
+        Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX
+      if (!Number.isFinite(movement) || !movement) return
+      event.preventDefault()
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? root.clientHeight : 1
+      delta += Math.max(-100, Math.min(100, movement * unit))
+      const box = root.getBoundingClientRect()
+      const pointerX = event.clientX - box.left,
+        pointerY = event.clientY - box.top
+      const page = pageAt(offsets, root.scrollTop + pointerY)
+      wheelAnchor.current = {
+        page,
+        fraction: (root.scrollTop + pointerY - offsets[page]) / heights[page],
+        x: (root.scrollLeft + pointerX - (stackWidth - width) / 2) / width,
+        pointerX,
+        pointerY,
+      }
+      if (!frame)
+        frame = requestAnimationFrame(() => {
+          frame = 0
+          const { zoom, onZoomBy } = wheelState.current
+          const factor = Math.exp(-delta * 0.0015)
+          const next = Math.max(0.5, Math.min(3, Math.round(zoom * factor * 1000) / 1000))
+          if (next === zoom) wheelAnchor.current = null
+          else onZoomBy(factor)
+          delta = 0
+        })
+    }
+    root.addEventListener('wheel', wheel, { passive: false })
+    return () => {
+      root.removeEventListener('wheel', wheel)
+      cancelAnimationFrame(frame)
+    }
+  }, [])
+
   const revealFocus = (line: FocusLine) => {
     const root = scrollRef.current
     if (!root) return
@@ -145,7 +216,39 @@ export const PdfReader = forwardRef<
     focusMode,
     () => ({ page: position.current.page, y: position.current.fraction }),
     revealFocus,
+    parallelPdf || bilingual ? 'sentence' : focusUnit,
+    !bilingual || parallelPdf,
   )
+
+  useEffect(() => {
+    if (parallelPdf) setLinkedPosition(position.current)
+  }, [parallelPdf])
+
+  const [pendingSentence, setPendingSentence] = useState<string | null>(null)
+  useEffect(() => {
+    if (pendingSentence && focusMode) {
+      readingFocus.selectSentence(pendingSentence)
+      setPendingSentence(null)
+    }
+  }, [pendingSentence, focusMode])
+
+  useEffect(() => {
+    if (!find.open || !find.selected?.lines.length) return
+    const line = find.selected.lines[0]
+    revealFocus({ ...line, page: find.selected.page, lineIds: [line.id] })
+  }, [find.open, find.selected])
+  useEffect(() => {
+    if (!find.open) return
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      find.setOpen(false)
+      scrollRef.current?.focus({ preventScroll: true })
+    }
+    window.addEventListener('keydown', escape, true)
+    return () => window.removeEventListener('keydown', escape, true)
+  }, [find.open])
 
   const go = (number: number, fraction = 0) => {
     const root = scrollRef.current
@@ -157,6 +260,7 @@ export const PdfReader = forwardRef<
     root.focus({ preventScroll: true })
   }
   useImperativeHandle(ref, () => ({
+    openFind: find.show,
     documentId: paper.pdf.loadingTask.docId,
     goToPage: (number) => {
       go(number)
@@ -200,6 +304,15 @@ export const PdfReader = forwardRef<
   useLayoutEffect(() => {
     if (readingFocus.line) revealFocus(readingFocus.line)
   }, [readingFocus.line, width, heights])
+  useLayoutEffect(() => {
+    const anchor = wheelAnchor.current
+    if (!anchor) return
+    wheelAnchor.current = null
+    const root = scrollRef.current!
+    root.scrollTop = offsets[anchor.page] + heights[anchor.page] * anchor.fraction - anchor.pointerY
+    root.scrollLeft = (stackWidth - width) / 2 + width * anchor.x - anchor.pointerX
+    setViewport((value) => ({ ...value, top: root.scrollTop }))
+  }, [width, stackWidth, offsets, heights])
   useEffect(() => {
     const root = scrollRef.current!
     let frame = 0
@@ -210,6 +323,10 @@ export const PdfReader = forwardRef<
         page: i + 1,
         fraction: Math.max(0, (top + 24 - offsets[i]) / heights[i]),
       }
+      const linked = expectedLinkedScroll.current
+      expectedLinkedScroll.current = null
+      if (parallelPdf && (linked === null || Math.abs(linked - root.scrollTop) > 1))
+        setLinkedPosition(position.current)
       horizontalCenter.current = (root.scrollLeft + root.clientWidth / 2) / root.scrollWidth
       setViewport((v) => ({ ...v, top }))
       onPageChange(i + 1)
@@ -223,384 +340,313 @@ export const PdfReader = forwardRef<
       root.removeEventListener('scroll', onScroll)
       cancelAnimationFrame(frame)
     }
-  }, [offsets, heights, onPageChange])
+  }, [offsets, heights, onPageChange, parallelPdf])
 
   return (
-    <main
-      className="reader"
-      data-focus-mode={focusMode || undefined}
-      ref={scrollRef}
-      tabIndex={0}
-      aria-label={`${paper.title}, paper`}
-      onKeyDown={(event) => {
-        if (
-          !focusMode ||
-          event.altKey ||
-          event.metaKey ||
-          event.ctrlKey ||
-          event.shiftKey ||
-          (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')
-        )
-          return
-        if (
-          (event.target as HTMLElement).closest(
-            'button, input, textarea, select, [contenteditable="true"]',
-          )
-        )
-          return
-        event.preventDefault()
-        readingFocus.step(event.key === 'ArrowDown' ? 1 : -1)
-      }}
-    >
-      {focusMode && readingFocus.status && (
-        <div className="focus-status" role="status">
-          {readingFocus.status}
+    <>
+      {find.open && (
+        <div className="pdf-find" role="search" aria-label="Find in paper">
+          <input
+            ref={find.input}
+            autoFocus
+            aria-label="Find in paper"
+            placeholder="Find in paper…"
+            value={find.query}
+            onChange={(event) => find.setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                event.preventDefault()
+                find.move(event.shiftKey ? -1 : 1)
+              }
+            }}
+          />
+          <span role="status">
+            {find.error ||
+              (find.busy
+                ? 'Searching…'
+                : !find.query.trim()
+                  ? ''
+                  : find.matches.length
+                    ? `${find.active + 1} / ${find.matches.length}`
+                    : 'No matches')}
+          </span>
+          <button
+            aria-label="Previous match"
+            title="Previous match · Shift+Enter"
+            disabled={!find.matches.length}
+            onClick={() => find.move(-1)}
+          >
+            ↑
+          </button>
+          <button
+            aria-label="Next match"
+            title="Next match · Enter"
+            disabled={!find.matches.length}
+            onClick={() => find.move(1)}
+          >
+            ↓
+          </button>
+          <button
+            aria-label="Close find"
+            title="Close · Esc"
+            onClick={() => {
+              find.setOpen(false)
+              scrollRef.current?.focus()
+            }}
+          >
+            ×
+          </button>
         </div>
       )}
-      {readingFocus.line && (
-        <span className="visually-hidden" role="status" aria-live="polite">
-          Reading focus · page {readingFocus.line.page}: {readingFocus.line.text}
-        </span>
-      )}
-      <div className="virtual-paper-stack" style={{ height: total, width: stackWidth }}>
-        {Array.from({ length: last - first + 1 }, (_, slot) => {
-          const i = first + slot
-          return (
-            <div
-              key={i + 1}
-              className="virtual-page-slot"
-              style={{ top: offsets[i], width, height: heights[i] }}
-            >
-              <PdfPage
-                pdf={paper.pdf}
-                number={i + 1}
-                width={width}
-                initialSize={sizes[i]}
-                scrollRoot={scrollRef}
-                pageIndex={index?.pages[i]}
-                fullIndex={index}
-                onInteraction={onInteraction}
-                highlights={visibleHighlights}
-                onFocusClick={
-                  focusMode
-                    ? (page, x, y) => {
-                        scrollRef.current?.focus({ preventScroll: true })
-                        readingFocus.click(page, x, y)
-                      }
-                    : undefined
-                }
-              />
-              {highlight?.page === i + 1 && (
-                <div
-                  className="source-highlight"
-                  data-source-line={highlight.line}
-                  style={{ top: `${highlight.y * 100}%` }}
-                />
-              )}
-              {focusMode &&
-                (() => {
-                  const line = readingFocus.line?.page === i + 1 ? readingFocus.line : null
-                  const top = line ? Math.max(0, line.y - line.height * 0.05) * 100 : 0
-                  const bottom = line ? Math.min(1, line.y + line.height * 1.25) * 100 : 0
-                  return (
-                    <div className="reading-focus-mask" aria-hidden="true">
-                      {line ? (
-                        <>
-                          <div className="focus-shade" style={{ top: 0, height: `${top}%` }} />
-                          <div
-                            className="focus-band"
-                            data-focus-line={line.id}
-                            data-focus-page={line.page}
-                            data-focus-text={line.text}
-                            style={{ top: `${top}%`, height: `${bottom - top}%` }}
-                          />
-                          <div className="focus-shade" style={{ top: `${bottom}%`, bottom: 0 }} />
-                        </>
-                      ) : (
-                        <div className="focus-shade" style={{ inset: 0 }} />
-                      )}
-                    </div>
-                  )
-                })()}
+      <div
+        className={`reader-panes ${bilingual ? 'bilingual' : ''} ${parallelPdf ? 'parallel-pdf' : ''}`}
+      >
+        <main
+          className="reader"
+          data-focus-mode={focusMode || undefined}
+          data-focus-style={focusStyle}
+          data-scroll-page={pageAt(offsets, viewport.top + 25) + 1}
+          data-scroll-fraction={
+            (viewport.top + 24 - offsets[pageAt(offsets, viewport.top + 25)]) /
+            heights[pageAt(offsets, viewport.top + 25)]
+          }
+          ref={scrollRef}
+          tabIndex={0}
+          aria-label={`${paper.title}, paper`}
+          onKeyDown={(event) => {
+            if (
+              !focusMode ||
+              event.altKey ||
+              event.metaKey ||
+              event.ctrlKey ||
+              event.shiftKey ||
+              (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')
+            )
+              return
+            if (
+              (event.target as HTMLElement).closest(
+                'button, input, textarea, select, [contenteditable="true"]',
+              )
+            )
+              return
+            event.preventDefault()
+            readingFocus.step(event.key === 'ArrowDown' ? 1 : -1)
+          }}
+        >
+          {focusMode && readingFocus.status && (
+            <div className="focus-status" role="status">
+              {readingFocus.status}
             </div>
-          )
-        })}
-      </div>
-    </main>
-  )
-})
-
-function PdfPage({
-  pdf,
-  number,
-  width,
-  initialSize,
-  scrollRoot,
-  pageIndex,
-  fullIndex,
-  onInteraction,
-  highlights,
-  onFocusClick,
-}: {
-  pdf: PDFDocumentProxy
-  number: number
-  width: number
-  initialSize: { width: number; height: number }
-  scrollRoot: React.RefObject<HTMLDivElement | null>
-  pageIndex?: PageIndex
-  fullIndex?: PaperIndex | null
-  onInteraction?: (interaction: PaperInteraction) => void
-  highlights: Highlight[]
-  onFocusClick?: (page: number, x: number, y: number) => void
-}) {
-  const element = useRef<HTMLDivElement>(null)
-  const paintLayer = useRef<HTMLDivElement>(null)
-  const [nearby, setNearby] = useState(number === 1)
-  const [size, setSize] = useState(initialSize)
-  const [error, setError] = useState(false)
-  const [retry, setRetry] = useState(0)
-  const scale = width / size.width
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => setNearby(entry.isIntersecting), {
-      root: scrollRoot.current,
-      rootMargin: '1000px 0px',
-    })
-    observer.observe(element.current!)
-    return () => observer.disconnect()
-  }, [scrollRoot])
-
-  useEffect(() => {
-    if (!nearby) {
-      paintLayer.current?.replaceChildren()
-      return
-    }
-    let disposed = false
-    let render: RenderTask | undefined
-    let text: TextLayer | undefined
-    setError(false)
-    async function draw() {
-      try {
-        const page = await pdf.getPage(number)
-        if (disposed) return
-        const natural = page.getViewport({ scale: 1 })
-        if (natural.width !== size.width || natural.height !== size.height) {
-          setSize({ width: natural.width, height: natural.height })
-          return
-        }
-        const viewport = page.getViewport({ scale })
-        const pixelRatio = Math.min(
-          window.devicePixelRatio || 1,
-          2,
-          Math.sqrt(8_000_000 / (viewport.width * viewport.height)),
-        )
-        const canvas = document.createElement('canvas')
-        canvas.setAttribute('aria-hidden', 'true')
-        canvas.width = Math.ceil(viewport.width * pixelRatio)
-        canvas.height = Math.ceil(viewport.height * pixelRatio)
-        canvas.style.width = `${viewport.width}px`
-        canvas.style.height = `${viewport.height}px`
-        render = page.render({ canvas, viewport, transform: [pixelRatio, 0, 0, pixelRatio, 0, 0] })
-        await render.promise
-        if (disposed) return
-        const textElement = document.createElement('div')
-        textElement.className = 'textLayer'
-        textElement.style.setProperty('--scale-factor', String(scale))
-        textElement.style.setProperty('--total-scale-factor', String(scale))
-        text = new TextLayer({
-          textContentSource: page.streamTextContent(),
-          container: textElement,
-          viewport,
-        })
-        await text.render()
-        if (disposed) return
-        paintLayer.current?.replaceChildren(canvas, textElement)
-        element.current?.setAttribute('data-rendered', 'true')
-      } catch (cause) {
-        if (
-          !disposed &&
-          (cause as Error).name !== 'RenderingCancelledException' &&
-          (cause as Error).name !== 'AbortException'
-        ) {
-          setError(true)
-          console.warn(`Could not render page ${number}:`, cause)
-        }
-      }
-    }
-    void draw()
-    return () => {
-      disposed = true
-      render?.cancel()
-      text?.cancel()
-    }
-  }, [pdf, number, nearby, scale, size, retry])
-
-  return (
-    <section
-      ref={element}
-      className="pdf-page"
-      data-page-number={number}
-      aria-label={`Page ${number}`}
-      style={{ width, height: size.height * scale }}
-      onClick={(event) => {
-        if (onFocusClick) {
-          if (window.getSelection()?.toString().trim()) return
-          const box = event.currentTarget.getBoundingClientRect()
-          onFocusClick(
-            number,
-            (event.clientX - box.left) / box.width,
-            (event.clientY - box.top) / box.height,
-          )
-          return
-        }
-        if (window.getSelection()?.toString().trim() || !onInteraction) return
-        const box = event.currentTarget.getBoundingClientRect(),
-          x = (event.clientX - box.left) / box.width,
-          y = (event.clientY - box.top) / box.height
-        const selected = highlights.filter((highlight) =>
-          highlight.parts.some(
-            (part) =>
-              part.page === number &&
-              part.rects.some(
-                (rect) =>
-                  x >= rect.x &&
-                  x <= rect.x + rect.width &&
-                  y >= rect.y &&
-                  y <= rect.y + rect.height,
-              ),
-          ),
-        )
-        if (selected.length) {
-          onInteraction({
-            kind: 'highlight',
-            highlightIds: selected.map((highlight) => highlight.id),
-            x: event.clientX,
-            y: event.clientY,
-          })
-          return
-        }
-        if (!pageIndex) return
-        const link = pageIndex.links.find(
-          (link) =>
-            x >= link.x - 0.005 &&
-            x <= link.x + link.width + 0.005 &&
-            y >= link.y - 0.005 &&
-            y <= link.y + link.height + 0.005,
-        )
-        if (link?.target && fullIndex) {
-          const target = link.target
-          const targetPage = fullIndex.pages[target.page - 1]
-          const targetY = target.pdfY && targetPage ? 1 - target.pdfY / targetPage.height : 0
-          const refs = fullIndex.references
-            .filter((r) => r.page === target.page)
-            .sort((a, b) => Math.abs(a.y - targetY) - Math.abs(b.y - targetY))
-          if (
-            refs[0] &&
-            (/cite|bib|ref/i.test(link.dest) || Math.abs(refs[0].y - targetY) < 0.045)
-          ) {
-            onInteraction({
-              kind: 'citation',
-              referenceIds: [refs[0].id],
-              x: event.clientX,
-              y: event.clientY,
-            })
-            return
-          }
-        }
-        const line = pageIndex.lines.find(
-          (line) =>
-            y >= line.y - 0.004 &&
-            y <= line.y + line.height + 0.006 &&
-            x >= line.x &&
-            x <= line.x + line.width,
-        )
-        if (line?.citations?.length) {
-          const location = ((x - line.x) / Math.max(line.width, 0.001)) * line.text.length
-          const citation = line.citations.find(
-            (c) => location >= c.start - 3 && location <= c.end + 3,
-          )
-          if (citation) {
-            onInteraction({
-              kind: 'citation',
-              referenceIds: citation.referenceIds,
-              x: event.clientX,
-              y: event.clientY,
-            })
-            return
-          }
-        }
-        const visual = pageIndex.visuals.find(
-          (visual) =>
-            x >= visual.x &&
-            x <= visual.x + visual.width &&
-            y >= visual.y &&
-            y <= visual.y + visual.height,
-        )
-        if (visual)
-          onInteraction({
-            kind: 'visual',
-            visual: { ...visual, point: { x, y } },
-            x: event.clientX,
-            y: event.clientY,
-          })
-      }}
-      onContextMenu={(event) => {
-        if (window.getSelection()?.toString().trim()) return
-        event.preventDefault()
-        const box = event.currentTarget.getBoundingClientRect()
-        onInteraction?.({
-          kind: 'visual',
-          x: event.clientX,
-          y: event.clientY,
-          visual: {
-            id: `page-${number}`,
-            kind: 'visual',
-            label: 'This part of the paper',
-            page: number,
-            x: 0,
-            y: 0,
-            width: 1,
-            height: 1,
-            line: `p${number}-l1`,
-            text: '',
-            point: {
-              x: (event.clientX - box.left) / box.width,
-              y: (event.clientY - box.top) / box.height,
-            },
-          },
-        })
-      }}
-    >
-      <div className="page-paint" ref={paintLayer} />
-      <div className="persistent-highlights" aria-hidden="true">
-        {highlights.flatMap((highlight) =>
-          highlight.parts
-            .filter((part) => part.page === number)
-            .flatMap((part) =>
-              part.rects.map((rect, i) => (
-                <span
-                  key={`${highlight.id}-${part.page}-${i}`}
-                  className="persistent-highlight"
-                  data-color={highlight.color}
-                  data-origin={highlight.origin}
-                  data-highlight-id={highlight.id}
-                  style={{
-                    left: `${rect.x * 100}%`,
-                    top: `${rect.y * 100}%`,
-                    width: `${rect.width * 100}%`,
-                    height: `${rect.height * 100}%`,
-                  }}
-                />
-              )),
-            ),
+          )}
+          {readingFocus.line && (
+            <span className="visually-hidden" role="status" aria-live="polite">
+              Reading focus · page {readingFocus.line.page}: {readingFocus.line.text}
+            </span>
+          )}
+          <div className="virtual-paper-stack" style={{ height: total, width: stackWidth }}>
+            {Array.from({ length: last - first + 1 }, (_, slot) => {
+              const i = first + slot
+              return (
+                <div
+                  key={i + 1}
+                  className="virtual-page-slot"
+                  style={{ top: offsets[i], width, height: heights[i] }}
+                >
+                  <PdfPage
+                    pdf={paper.pdf}
+                    number={i + 1}
+                    width={width}
+                    initialSize={sizes[i]}
+                    scrollRoot={scrollRef}
+                    pageIndex={index?.pages[i]}
+                    fullIndex={index}
+                    onInteraction={onInteraction}
+                    onExternalLink={onExternalLink}
+                    highlights={visibleHighlights}
+                    onFocusClick={
+                      focusMode
+                        ? (page, x, y) => {
+                            scrollRef.current?.focus({ preventScroll: true })
+                            readingFocus.click(page, x, y)
+                          }
+                        : undefined
+                    }
+                  />
+                  {find.open &&
+                    find.matches
+                      .filter((match) => match.page === i + 1)
+                      .flatMap((match, matchIndex) =>
+                        match.lines.map((line, lineIndex) => (
+                          <div
+                            key={`${matchIndex}-${lineIndex}`}
+                            className={`find-highlight ${match === find.selected ? 'active' : ''}`}
+                            aria-hidden="true"
+                            style={{
+                              left: `${line.x * 100}%`,
+                              top: `${line.y * 100}%`,
+                              width: `${line.width * 100}%`,
+                              height: `${line.height * 100}%`,
+                            }}
+                          />
+                        )),
+                      )}
+                  {highlight?.page === i + 1 && (
+                    <div
+                      className="source-highlight"
+                      data-source-line={highlight.line}
+                      style={{ top: `${highlight.y * 100}%` }}
+                    />
+                  )}
+                  {focusMode &&
+                    (() => {
+                      const selected = readingFocus.line
+                      const rects = selected?.rects?.filter((rect) => rect.page === i + 1) || []
+                      if (
+                        parallelPdf ||
+                        bilingual ||
+                        focusUnit === 'sentence' ||
+                        focusStyle === 'box'
+                      ) {
+                        const boxes = selected?.rects
+                          ? rects
+                          : selected?.page === i + 1
+                            ? [selected]
+                            : []
+                        return (
+                          <svg
+                            className="sentence-focus-overlay"
+                            viewBox="0 0 1000 1000"
+                            preserveAspectRatio="none"
+                            aria-hidden="true"
+                          >
+                            {focusStyle === 'dim' && (
+                              <>
+                                <defs>
+                                  <mask id={`sentence-mask-${i}`}>
+                                    <rect width="1000" height="1000" fill="white" />
+                                    {boxes.map((rect, j) => (
+                                      <rect
+                                        key={j}
+                                        x={rect.x * 1000 - 2}
+                                        y={rect.y * 1000 - 2}
+                                        width={rect.width * 1000 + 4}
+                                        height={rect.height * 1000 + 4}
+                                        fill="black"
+                                      />
+                                    ))}
+                                  </mask>
+                                </defs>
+                                <rect
+                                  width="1000"
+                                  height="1000"
+                                  fill="var(--focus-shade, rgba(20, 20, 20, .5))"
+                                  mask={`url(#sentence-mask-${i})`}
+                                />
+                              </>
+                            )}
+                            {boxes.map((rect, j) => (
+                              <rect
+                                key={j}
+                                className={
+                                  focusStyle === 'box'
+                                    ? 'sentence-focus-box'
+                                    : 'sentence-focus-window'
+                                }
+                                data-focus-line={selected?.id}
+                                data-focus-sentence={
+                                  parallelPdf || bilingual || focusUnit === 'sentence'
+                                    ? selected?.id
+                                    : undefined
+                                }
+                                data-focus-page={i + 1}
+                                data-focus-text={selected?.text}
+                                x={rect.x * 1000 - 2}
+                                y={rect.y * 1000 - 2}
+                                width={rect.width * 1000 + 4}
+                                height={rect.height * 1000 + 4}
+                              />
+                            ))}
+                          </svg>
+                        )
+                      }
+                      const line = selected?.page === i + 1 ? selected : null
+                      const top = line ? Math.max(0, line.y - line.height * 0.05) * 100 : 0
+                      const bottom = line ? Math.min(1, line.y + line.height * 1.25) * 100 : 0
+                      return (
+                        <div className="reading-focus-mask" aria-hidden="true">
+                          {line ? (
+                            <>
+                              <div className="focus-shade" style={{ top: 0, height: `${top}%` }} />
+                              <div
+                                className="focus-band"
+                                data-focus-line={line.id}
+                                data-focus-page={line.page}
+                                data-focus-text={line.text}
+                                style={{ top: `${top}%`, height: `${bottom - top}%` }}
+                              />
+                              <div
+                                className="focus-shade"
+                                style={{ top: `${bottom}%`, bottom: 0 }}
+                              />
+                            </>
+                          ) : (
+                            <div className="focus-shade" style={{ inset: 0 }} />
+                          )}
+                        </div>
+                      )
+                    })()}
+                </div>
+              )
+            })}
+          </div>
+        </main>
+        {parallelPdf && (
+          <KoreanPdfReader
+            key={paper.record?.id || paper.pdf.loadingTask.docId}
+            paperId={paper.record?.id}
+            sourceIndex={index}
+            sourcePageCount={paper.pdf.numPages}
+            preferredWidth={preferredWidth}
+            zoom={zoom}
+            onZoomBy={onZoomBy}
+            position={linkedPosition}
+            onPositionChange={(next) => {
+              const root = scrollRef.current
+              if (!root) return
+              const i = Math.max(0, Math.min(offsets.length - 1, next.page - 1))
+              root.scrollTop = Math.max(0, offsets[i] + heights[i] * next.fraction - 24)
+              expectedLinkedScroll.current = root.scrollTop
+              position.current = { page: i + 1, fraction: next.fraction }
+              setLinkedPosition(position.current)
+              setViewport((value) => ({ ...value, top: root.scrollTop }))
+              onPageChange(i + 1)
+            }}
+            focused={readingFocus.line}
+            focusMode={focusMode}
+            focusStyle={focusStyle}
+            onStep={readingFocus.step}
+            onFocusSelect={readingFocus.selectLine}
+            onExternalLink={onExternalLink}
+          />
+        )}
+        {bilingual && !parallelPdf && (
+          <KoreanReader
+            key={paper.record?.id || paper.pdf.loadingTask.docId}
+            paperId={paper.record?.id}
+            focused={readingFocus.line}
+            focusStyle={focusStyle}
+            onStep={readingFocus.step}
+            onSentenceSelect={(id) => {
+              onSentenceFocus?.()
+              setPendingSentence(id)
+            }}
+            onSectionSelect={(section) => {
+              go(section.page, Math.max(0, section.y - 0.05))
+              if (focusMode) readingFocus.jump(section.page, section.y)
+            }}
+          />
         )}
       </div>
-      {error && (
-        <div className="page-error" role="alert">
-          <p>This page couldn’t be displayed.</p>
-          <button onClick={() => setRetry((value) => value + 1)}>Try again</button>
-        </div>
-      )}
-    </section>
+    </>
   )
-}
+})

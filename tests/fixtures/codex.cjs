@@ -3,6 +3,21 @@
 const { createInterface } = require('node:readline')
 const { appendFileSync } = require('node:fs')
 const { randomUUID } = require('node:crypto')
+const command = process.argv[2]
+if (['--version', '--help', 'update'].includes(command)) {
+  if (command === '--version') console.log('codex-cli 0.159.2')
+  if (command === '--help') console.log('Commands:\n  update  Update Codex')
+  if (command === 'update') {
+    if (process.env.PEPE_TEST_RPC_LOG)
+      appendFileSync(
+        process.env.PEPE_TEST_RPC_LOG,
+        JSON.stringify({ method: 'cli/update', params: {} }) + '\n',
+      )
+    if (process.env.PEPE_TEST_UPDATE_FAIL === '1') process.exit(1)
+    console.log('Codex is up to date.')
+  }
+  process.exit(0)
+}
 const turns = new Map()
 const send = (value) => process.stdout.write(JSON.stringify(value) + '\n')
 createInterface({ input: process.stdin }).on('line', (line) => {
@@ -17,6 +32,19 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   else if (method === 'model/list')
     reply({
       data: [
+        ...(process.env.PEPE_TEST_SOL61 === '1'
+          ? [
+              {
+                model: 'gpt-6.1-sol',
+                displayName: 'GPT-6.1 Sol',
+                supportedReasoningEfforts: ['low', 'medium', 'high', 'xhigh', 'max'].map(
+                  (reasoningEffort) => ({ reasoningEffort }),
+                ),
+                defaultReasoningEffort: 'medium',
+                inputModalities: ['text', 'image'],
+              },
+            ]
+          : []),
         {
           model: 'gpt-6-astra',
           displayName: 'GPT-6 Astra',

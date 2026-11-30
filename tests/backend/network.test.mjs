@@ -54,6 +54,7 @@ test('ID discovery returns the exact paper without the search API or Crossref, a
     assert.equal(results[0].authors, 'Mohammad Asim, Christopher Wewer, Jan Eric Lenssen')
     assert.equal(results[0].abstract, 'Sample abstract: tokens & geometry.')
     assert.equal(results[0].year, '2026')
+    assert.equal(results[0].publishedAt, '2026-02-21')
     assert.equal(results[0].pdfUrl, 'https://arxiv.org/pdf/2602.18882')
     assert.equal(notice, undefined)
   }
@@ -140,6 +141,7 @@ test('title discovery recovers arXiv results from the website after API errors, 
     assert.equal(results.length, 1)
     assert.equal(results[0].source, 'arXiv')
     assert.equal(results[0].year, '2026')
+    assert.equal(results[0].publishedAt, '2026-02-26')
     assert.equal(results[0].abstract, 'Sample abstract: tokens & geometry.')
     assert.equal(notice, undefined)
   }

@@ -11,3 +11,11 @@ playwright-report/
 tests/corpus/*.pdf
 .test-data/
 tests/corpus/*.index.json
+# Native iOS build products and user signing settings
+ios/**/.build/
+ios/**/DerivedData/
+ios/**/xcuserdata/
+
+# Local scratch and generated outputs
+output/
+tmp/

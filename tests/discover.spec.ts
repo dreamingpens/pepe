@@ -29,6 +29,8 @@ test('Discover keeps exact arXiv matches through API outages and explains incomp
       (_, fixtures) => {
         globalThis.fetch = async (input) => {
           const url = new URL(String(input))
+          if (url.hostname === 'api.semanticscholar.org')
+            return new Response(JSON.stringify({ citationCount: 128 }))
           if (url.hostname === 'api.crossref.org')
             return new Response(
               JSON.stringify({
@@ -60,6 +62,8 @@ test('Discover keeps exact arXiv matches through API outages and explains incomp
     await expect(page.locator('.search-paper')).toHaveCount(1)
     await expect(page.locator('.search-paper h2')).toContainText('SceneTok:')
     await expect(page.locator('.result-meta')).toContainText('arXiv:2602.18882')
+    await expect(page.locator('.result-meta')).toContainText('128 citations')
+    await expect(page.locator('.result-meta')).toContainText('2026-02-21')
     await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeEnabled()
     await find('arXiv:2602.18882v1')
     await expect(page.locator('.result-meta')).toContainText('arXiv:2602.18882v1')

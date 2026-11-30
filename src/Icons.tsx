@@ -43,6 +43,18 @@ const paths = {
     </>
   ),
   down: <path d="m6 9 6 6 6-6" />,
+  share: (
+    <>
+      <path d="M12 15V3m-4 4 4-4 4 4" />
+      <path d="M8 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2" />
+    </>
+  ),
+  link: (
+    <>
+      <path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1" />
+      <path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1" />
+    </>
+  ),
 } satisfies Record<string, React.ReactNode>
 
 export function Icon({

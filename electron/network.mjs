@@ -174,6 +174,7 @@ async function arxivById(id, options) {
             .get()
       ).join(', '),
       year: meta('citation_date').slice(0, 4),
+      publishedAt: meta('citation_date').replaceAll('/', '-'),
       abstract:
         meta('citation_abstract') ||
         cleanText($('meta[property="og:description"]').attr('content')),
@@ -218,6 +219,7 @@ async function arxivApi(query, id, titleOnly, options) {
           .filter(Boolean)
           .join(', '),
         year: String(entry.published || '').slice(0, 4),
+        publishedAt: String(entry.published || '').slice(0, 10),
         abstract: cleanText(entry.summary),
       }),
     )
@@ -253,6 +255,11 @@ async function arxivWebSearch(query, titleOnly, options) {
           date.match(/originally announced\D*((?:19|20)\d{2})/i)?.[1] ||
           date.match(/\b(?:19|20)\d{2}\b/)?.[0] ||
           '',
+        publishedAt: (() => {
+          const submitted = date.match(/Submitted\s+(\d{1,2}\s+\w+,?\s+\d{4})/i)?.[1]
+          const time = Date.parse(submitted ? `${submitted} UTC` : '')
+          return Number.isFinite(time) ? new Date(time).toISOString().slice(0, 10) : ''
+        })(),
         abstract: cleanText(abstract.text()),
       })
     })
@@ -367,5 +374,15 @@ async function searchCrossref(query, { fetcher = fetchPublic, signal, timeoutMs 
     url: `https://doi.org/${work.DOI}`,
     pdfUrl: work.link?.find((link) => link['content-type'] === 'application/pdf')?.URL || '',
     source: 'Crossref',
+    publishedAt: (work.published?.['date-parts']?.[0] || [])
+      .map((part, i) => (i ? String(part).padStart(2, '0') : String(part)))
+      .join('-'),
+    ...(Number.isSafeInteger(work['is-referenced-by-count']) && work['is-referenced-by-count'] >= 0
+      ? {
+          citationCount: work['is-referenced-by-count'],
+          citationSource: 'Crossref',
+          citationUpdatedAt: Date.now(),
+        }
+      : {}),
   }))
 }

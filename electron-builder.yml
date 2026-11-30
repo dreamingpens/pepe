@@ -6,6 +6,7 @@ directories:
 files:
   - dist/**/*
   - electron/**/*
+  - shared/**/*
   - package.json
 asar: true
 npmRebuild: false

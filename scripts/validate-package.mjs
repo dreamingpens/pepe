@@ -59,6 +59,7 @@ try {
   report.checks.push({ name: 'Half-screen paper zoom responds to plus and minus' })
   await page.keyboard.press(`${modifier}+Shift+f`)
   await expect(page.locator('.focus-band')).toHaveAttribute('data-focus-line', 'p1-l26')
+  await expect(page.getByRole('main')).toBeFocused()
   await page.keyboard.press('ArrowDown')
   await expect(page.locator('.focus-band')).toHaveAttribute('data-focus-line', 'p1-l27')
   await page.keyboard.press(`${modifier}+l`)

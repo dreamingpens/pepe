@@ -64,33 +64,41 @@ function createWindow() {
       if (!input.isAutoRepeat) window.webContents.send('reader:command', 'go-back')
       return
     }
-    if (input.type !== 'keyDown' || !(process.platform === 'darwin' ? input.meta : input.control))
+    const controlZoom = input.control && ['+', '=', '-', '0'].includes(input.key)
+    if (
+      input.type !== 'keyDown' ||
+      !(process.platform === 'darwin' ? input.meta || controlZoom : input.control)
+    )
       return
     const key = input.key.toLowerCase()
     const command =
-      key === 'w'
-        ? 'close-tab'
-        : input.alt && key === 'arrowright'
-          ? 'next-tab'
-          : input.alt && key === 'arrowleft'
-            ? 'previous-tab'
-            : key === 'f' && input.shift
-              ? 'toggle-focus'
-              : key === 'h' && input.shift
-                ? 'go-home'
-                : key === 'l'
-                  ? input.shift
-                    ? 'toggle-paper'
-                    : 'toggle-chat'
-                  : key === 'o'
-                    ? 'open-paper'
-                    : key === '+' || key === '='
-                      ? 'zoom-in'
-                      : key === '-'
-                        ? 'zoom-out'
-                        : key === '0'
-                          ? 'reset-zoom'
-                          : null
+      key === 'n'
+        ? 'new-chat'
+        : key === 'w'
+          ? 'close-tab'
+          : input.alt && key === 'arrowright'
+            ? 'next-tab'
+            : input.alt && key === 'arrowleft'
+              ? 'previous-tab'
+              : key === 'f' && input.shift
+                ? 'toggle-focus'
+                : key === 'f'
+                  ? 'find-paper'
+                  : key === 'h' && input.shift
+                    ? 'go-home'
+                    : key === 'l'
+                      ? input.shift
+                        ? 'toggle-paper'
+                        : 'toggle-chat'
+                      : key === 'o'
+                        ? 'open-paper'
+                        : key === '+' || key === '='
+                          ? 'zoom-in'
+                          : key === '-'
+                            ? 'zoom-out'
+                            : key === '0'
+                              ? 'reset-zoom'
+                              : null
     if (command) {
       // Consume the event once, before either Chromium or the native menu can handle it.
       event.preventDefault()
@@ -143,10 +151,14 @@ app.whenReady().then(async () => {
   })
   protocol.handle('pepe', async (request) => {
     const url = new URL(request.url)
-    if (url.host === 'paper') {
+    if (url.host === 'paper' || url.host === 'translated') {
       try {
-        const record = services.library.record(url.pathname.slice(1))
-        const response = await net.fetch(pathToFileURL(record.path).toString())
+        const id = decodeURIComponent(url.pathname.slice(1))
+        const path =
+          url.host === 'translated'
+            ? await services.pdfTranslations.file(id, url.searchParams.get('v'))
+            : services.library.record(id).path
+        const response = await net.fetch(pathToFileURL(path).toString())
         const headers = new Headers(response.headers)
         headers.set('Content-Type', 'application/pdf')
         headers.set(
@@ -189,6 +201,7 @@ app.whenReady().then(async () => {
       {
         label: 'File',
         submenu: [
+          { label: 'Find in paper…', accelerator: 'CmdOrCtrl+F', click: () => send('find-paper') },
           {
             label: 'Back',
             accelerator: process.platform === 'darwin' ? 'Cmd+[' : 'Alt+Left',
@@ -214,6 +227,11 @@ app.whenReady().then(async () => {
       {
         label: 'View',
         submenu: [
+          {
+            label: 'New AI conversation',
+            accelerator: 'CmdOrCtrl+N',
+            click: () => send('new-chat'),
+          },
           {
             label: 'Toggle assistant',
             accelerator: 'CmdOrCtrl+L',

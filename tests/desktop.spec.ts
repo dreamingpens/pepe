@@ -102,6 +102,60 @@ test('the built desktop app opens offline and handles native shortcuts', async (
     await (await fileChooser).setFiles(resolve('public/attention-is-all-you-need.pdf'))
     await expect(page.locator('.pdf-page').first().locator('canvas')).toBeVisible()
     await page.screenshot({ path: 'artifacts/desktop.png', animations: 'disabled' })
+    const tabs = page.getByRole('tablist', { name: 'Open papers' })
+    await expect(tabs.getByRole('tab')).toHaveCount(3)
+    const nativeTabCommand = (keyCode: string, alt = false) =>
+      app.evaluate(
+        ({ BrowserWindow }, { keyCode, alt }) => {
+          const window = BrowserWindow.getAllWindows()[0]
+          const modifiers: ('meta' | 'control' | 'alt')[] = [
+            process.platform === 'darwin' ? 'meta' : 'control',
+          ]
+          if (alt) modifiers.push('alt')
+          window.webContents.sendInputEvent({ type: 'keyDown', keyCode, modifiers })
+          window.webContents.sendInputEvent({ type: 'keyUp', keyCode, modifiers })
+        },
+        { keyCode, alt },
+      )
+    await nativeTabCommand('N')
+    const composer = page.getByRole('textbox', { name: 'Ask about this paper' })
+    await expect(composer).toBeFocused()
+    await composer.fill('Discard this draft')
+    const previousChats = await page.evaluate(() =>
+      window.pepe!.invoke<{ id: string }[]>('chat/list', {}),
+    )
+    await nativeTabCommand('N')
+    await expect(composer).toHaveValue('')
+    await expect(composer).toBeFocused()
+    const refreshedChats = await page.evaluate(() =>
+      window.pepe!.invoke<{ id: string }[]>('chat/list', {}),
+    )
+    expect(refreshedChats).toHaveLength(previousChats.length + 1)
+    expect(refreshedChats.map((chat) => chat.id)).toEqual(
+      expect.arrayContaining(previousChats.map((chat) => chat.id)),
+    )
+    await page.keyboard.press('Escape')
+    await nativeTabCommand('F')
+    const find = page.getByRole('search', { name: 'Find in paper' })
+    await expect(find.getByRole('textbox')).toBeFocused()
+    await find.getByRole('textbox').fill('attention')
+    await expect(find.getByRole('status')).toHaveText(/^1 \/ \d+$/)
+    await page.keyboard.press('Escape')
+    await expect(find).toHaveCount(0)
+    await nativeTabCommand('Left', true)
+    await expect(tabs.getByRole('tab').nth(1)).toHaveAttribute('aria-selected', 'true')
+    await nativeTabCommand('Left', true)
+    await expect(tabs.getByRole('tab', { name: 'Home', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    await nativeTabCommand('Right', true)
+    await expect(tabs.getByRole('tab').nth(1)).toHaveAttribute('aria-selected', 'true')
+    await nativeTabCommand('W')
+    await expect(tabs.getByRole('tab')).toHaveCount(2)
+    await nativeTabCommand('W')
+    await expect(tabs.getByRole('tab')).toHaveCount(1)
+    expect(app.windows()).toHaveLength(1)
     expect(errors).toEqual([])
   } finally {
     await app.close()

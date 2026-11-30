@@ -1,6 +1,8 @@
 /// <reference types="vite/client" />
 
 type ReaderCommand =
+  | 'new-chat'
+  | 'find-paper'
   | 'toggle-chat'
   | 'toggle-paper'
   | 'toggle-focus'

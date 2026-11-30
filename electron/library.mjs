@@ -89,7 +89,7 @@ export class Library extends EventEmitter {
     return paper
   }
   publicRecord(paper) {
-    const { path, signature, ...visible } = paper
+    const { path, signature, translation, ...visible } = paper
     return {
       ...visible,
       documentVersion: paper.documentVersion || signature,
@@ -143,10 +143,7 @@ export class Library extends EventEmitter {
       throw new Error('The PDF changed. Reopen it before highlighting.')
     if ((paper.highlights?.length || 0) >= 1000)
       throw new Error('This paper already has 1,000 highlights.')
-    const highlight = {
-      ...manualHighlight(input, index.pages.length),
-      signature: version,
-    }
+    const highlight = { ...manualHighlight(input, index.pages.length), signature: version }
     paper.highlights ||= []
     paper.highlights.push(highlight)
     this.changed()
@@ -173,10 +170,7 @@ export class Library extends EventEmitter {
     const paper = this.record(id)
     checkedColor(color)
     if (typeof visible !== 'boolean') throw new Error('Choose whether to show this color.')
-    paper.highlightVisibility = {
-      ...paper.highlightVisibility,
-      [color]: visible,
-    }
+    paper.highlightVisibility = { ...paper.highlightVisibility, [color]: visible }
     this.changed()
     await this.writeQueue
     return this.publicRecord(paper)
@@ -184,9 +178,7 @@ export class Library extends EventEmitter {
   async folders() {
     const results = ['']
     const visit = async (folder) => {
-      for (const entry of await readdir(join(this.data.root, folder), {
-        withFileTypes: true,
-      }))
+      for (const entry of await readdir(join(this.data.root, folder), { withFileTypes: true }))
         if (entry.isDirectory() && !entry.isSymbolicLink() && !entry.name.startsWith('.')) {
           const next = join(folder, entry.name)
           results.push(next)
@@ -423,6 +415,7 @@ export class Library extends EventEmitter {
   }
   async invalidate(paper) {
     await this.indexing.get(paper.id)?.catch(() => {})
+    delete paper.translation
     paper.summary = {}
     delete paper.documentVersion
     delete paper.aiHighlights
@@ -581,10 +574,7 @@ export class Library extends EventEmitter {
         await this.persist()
         try {
           // Reserve the name without overwriting an existing PDF, including on cloud volumes.
-          await writeFile(destination, restoreMarker(id), {
-            flag: 'wx',
-            mode: 0o600,
-          })
+          await writeFile(destination, restoreMarker(id), { flag: 'wx', mode: 0o600 })
         } catch (error) {
           delete entry.pending
           delete entry.destination

@@ -1,9 +1,9 @@
-import { createCanvas } from '@napi-rs/canvas'
+import { createCanvas, loadImage } from '@napi-rs/canvas'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { resolve, join } from 'node:path'
 
-// Match the reader's warm canvas, green accent, and serif wordmark.
+// Use the selected penguin artwork for every macOS icon size.
 const directory = resolve('build')
 const iconset = join(directory, 'icon.iconset')
 await mkdir(iconset, { recursive: true })
@@ -17,17 +17,14 @@ context.beginPath()
 context.roundRect(60, 60, 904, 904, 205)
 context.fill()
 context.shadowColor = 'transparent'
+context.save()
+context.clip()
+const logo = await loadImage(resolve('public/pepe-logo.png'))
+context.drawImage(logo, 60, 60, 904, 904)
+context.restore()
 context.strokeStyle = '#e5e4de'
 context.lineWidth = 4
 context.stroke()
-context.font = 'italic 820px Georgia'
-context.fillStyle = '#536b56'
-const metrics = context.measureText('p')
-const x =
-  (1024 - metrics.actualBoundingBoxLeft - metrics.actualBoundingBoxRight) / 2 +
-  metrics.actualBoundingBoxLeft
-const y = (1024 + metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2
-context.fillText('p', x, y - 8)
 await writeFile(join(directory, 'icon.png'), source.toBuffer('image/png'))
 for (const size of [16, 32, 128, 256, 512]) {
   for (const scale of [1, 2]) {
