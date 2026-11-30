@@ -36,14 +36,19 @@ function createWindow() {
     },
   })
   if (process.platform === 'darwin') window.setWindowButtonVisibility(false)
-  // Logi Options+ delivers its macOS Back action as a native window swipe.
+  // Logi Options+ delivers its macOS Back/Forward actions as native window swipes.
   window.on('swipe', (_event, direction) => {
     if (direction === 'left') window.webContents.send('reader:command', 'go-back')
+    if (direction === 'right') window.webContents.send('reader:command', 'go-forward')
   })
   window.on('app-command', (event, command) => {
     if (command === 'browser-backward') {
       event.preventDefault()
       window.webContents.send('reader:command', 'go-back')
+    }
+    if (command === 'browser-forward') {
+      event.preventDefault()
+      window.webContents.send('reader:command', 'go-forward')
     }
   })
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
@@ -62,6 +67,20 @@ function createWindow() {
     ) {
       event.preventDefault()
       if (!input.isAutoRepeat) window.webContents.send('reader:command', 'go-back')
+      return
+    }
+    if (
+      input.type === 'keyDown' &&
+      (input.key === 'BrowserForward' ||
+        (process.platform === 'darwin' &&
+          input.meta &&
+          !input.alt &&
+          !input.shift &&
+          input.key === ']') ||
+        (input.alt && !input.meta && !input.control && input.key === 'ArrowRight'))
+    ) {
+      event.preventDefault()
+      if (!input.isAutoRepeat) window.webContents.send('reader:command', 'go-forward')
       return
     }
     const controlZoom = input.control && ['+', '=', '-', '0'].includes(input.key)
@@ -206,6 +225,11 @@ app.whenReady().then(async () => {
             label: 'Back',
             accelerator: process.platform === 'darwin' ? 'Cmd+[' : 'Alt+Left',
             click: () => send('go-back'),
+          },
+          {
+            label: 'Forward',
+            accelerator: process.platform === 'darwin' ? 'Cmd+]' : 'Alt+Right',
+            click: () => send('go-forward'),
           },
           { label: 'Open paper…', accelerator: 'CmdOrCtrl+O', click: () => send('open-paper') },
           {

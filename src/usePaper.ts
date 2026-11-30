@@ -28,14 +28,22 @@ export function usePaper() {
 
   const activeId = useRef<string | null>(null)
   const visits = useRef<(string | null)[]>([])
+  const forwards = useRef<(string | null)[]>([])
   const [canGoBack, setCanGoBack] = useState(false)
+  const [canGoForward, setCanGoForward] = useState(false)
   const activate = useCallback((next: Paper | null, remember = true) => {
     const id = next?.pdf.loadingTask.docId ?? null
-    if (id !== activeId.current && remember) visits.current.push(activeId.current)
+    if (id !== activeId.current && remember) {
+      visits.current.push(activeId.current)
+      // A fresh navigation replaces whatever was ahead, as in a browser.
+      forwards.current = []
+    }
     activeId.current = id
     // Closing a tab can leave consecutive visits to the same destination.
     while (visits.current.length && visits.current.at(-1) === id) visits.current.pop()
+    while (forwards.current.length && forwards.current.at(-1) === id) forwards.current.pop()
     setCanGoBack(visits.current.length > 0)
+    setCanGoForward(forwards.current.length > 0)
     setPaper(next)
   }, [])
 
@@ -195,6 +203,13 @@ export function usePaper() {
   const goBack = useCallback(() => {
     if (!visits.current.length) return
     const id = visits.current.pop()
+    forwards.current.push(activeId.current)
+    selectTab(opened.current.find((item) => item.pdf.loadingTask.docId === id) ?? null, false)
+  }, [selectTab])
+  const goForward = useCallback(() => {
+    if (!forwards.current.length) return
+    const id = forwards.current.pop()
+    visits.current.push(activeId.current)
     selectTab(opened.current.find((item) => item.pdf.loadingTask.docId === id) ?? null, false)
   }, [selectTab])
   const moveTab = (sourceId: string, targetId: string) => {
@@ -214,6 +229,7 @@ export function usePaper() {
       if (position < 0) return
       opened.current = opened.current.filter((item) => item.pdf !== target.pdf)
       visits.current = visits.current.filter((id) => id !== target.pdf.loadingTask.docId)
+      forwards.current = forwards.current.filter((id) => id !== target.pdf.loadingTask.docId)
       setTabs(opened.current)
       if (target.pdf === paper?.pdf)
         selectTab(opened.current[Math.min(position, opened.current.length - 1)] || null, false)
@@ -229,6 +245,8 @@ export function usePaper() {
     moveTab,
     goBack,
     canGoBack,
+    goForward,
+    canGoForward,
     paper,
     loading,
     error,

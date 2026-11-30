@@ -85,6 +85,7 @@ export function App() {
     moveTab,
     goBack,
     canGoBack,
+    goForward,
   } = usePaper()
   const [draggedTab, setDraggedTab] = useState('')
   const [dropTab, setDropTab] = useState('')
@@ -312,6 +313,7 @@ export function App() {
         requestAnimationFrame(() => readerRef.current?.openFind())
       }
       if (command === 'go-back') goBack()
+      if (command === 'go-forward') goForward()
       if (command === 'close-tab') closeTab()
       if (command === 'next-tab' || command === 'previous-tab') {
         const position = tabs.findIndex((item) => item.pdf === paper?.pdf) + 1
@@ -348,6 +350,7 @@ export function App() {
       selectTab,
       closeTab,
       goBack,
+      goForward,
       freshChat,
     ],
   )
@@ -367,6 +370,15 @@ export function App() {
       ) {
         event.preventDefault()
         if (!event.repeat) goBack()
+        return
+      }
+      if (
+        event.key === 'BrowserForward' ||
+        (isMac && event.metaKey && !event.altKey && !event.shiftKey && event.key === ']') ||
+        (event.altKey && !event.metaKey && !event.ctrlKey && event.key === 'ArrowRight')
+      ) {
+        event.preventDefault()
+        if (!event.repeat) goForward()
         return
       }
       if (event.key === 'Escape') {
@@ -415,7 +427,7 @@ export function App() {
     const commandLeft = (event: KeyboardEvent) => {
       if (
         !isMac ||
-        event.key !== 'ArrowLeft' ||
+        (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') ||
         !event.metaKey ||
         event.altKey ||
         event.ctrlKey ||
@@ -430,13 +442,13 @@ export function App() {
         return
       event.preventDefault()
       event.stopPropagation()
-      if (!event.repeat) goBack()
+      if (!event.repeat) (event.key === 'ArrowLeft' ? goBack : goForward)()
     }
     window.addEventListener('keydown', commandLeft, true)
     const mouseBack = (event: MouseEvent) => {
-      if (event.button !== 3) return
+      if (event.button !== 3 && event.button !== 4) return
       event.preventDefault()
-      if (event.type === 'mouseup') goBack()
+      if (event.type === 'mouseup') (event.button === 3 ? goBack : goForward)()
     }
     window.addEventListener('mousedown', mouseBack, true)
     window.addEventListener('mouseup', mouseBack, true)
@@ -449,7 +461,7 @@ export function App() {
       window.removeEventListener('mouseup', mouseBack, true)
       window.removeEventListener('auxclick', mouseBack, true)
     }
-  }, [closePanel, goBack, isMac, runCommand])
+  }, [closePanel, goBack, goForward, isMac, runCommand])
   useEffect(() => {
     try {
       localStorage.setItem('pepe:reading-preferences', JSON.stringify(preferences))

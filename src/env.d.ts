@@ -9,6 +9,7 @@ type ReaderCommand =
   | 'open-paper'
   | 'go-home'
   | 'go-back'
+  | 'go-forward'
   | 'close-tab'
   | 'next-tab'
   | 'previous-tab'
